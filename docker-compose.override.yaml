@@ -92,8 +92,9 @@ services:
     ports:
       - "127.0.0.1:27017:27017"
     networks: [ backend, edge ]
-    # volumes:
-    #   - ./product-service/docker/mongo/seed-products.js:/docker-entrypoint-initdb.d/seed-products.js:ro
+    volumes:
+      - ./product-service/docker/mongo/seed-products.js:/docker-entrypoint-initdb.d/seed-products.js:ro
+      - ./product-service/docker/mongo/parhumes.json:/docker-entrypoint-initdb.d/parhumes.json:ro
 
   product-redis:
     profiles: [ catalog ]

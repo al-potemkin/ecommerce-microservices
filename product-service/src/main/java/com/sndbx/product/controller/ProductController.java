@@ -72,8 +72,9 @@ public class ProductController implements ProductApi {
     }
 
     @Override
-    public PageResponse<CatalogItemResponse> getProductCatalog(CatalogFilter filter) {
-        return catalogService.findProductsFromCatalog(filter);
+    public PageResponse<CatalogItemResponse> getProductCatalog(CatalogFilter filter, HttpServletRequest request) {
+        boolean manager = request.isUserInRole("PRODUCT_MANAGER");
+        return catalogService.findProductsFromCatalog(filter, manager);
     }
 
     @Override

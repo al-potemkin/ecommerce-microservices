@@ -16,7 +16,14 @@ final class CatalogQueries {
     }
 
     static Document productMatch(CatalogFilter filter, Facet excluded) {
-        Document match = new Document("active", true);
+        return productMatch(filter, excluded, false);
+    }
+
+    static Document productMatch(CatalogFilter filter, Facet excluded, boolean includeInactive) {
+        Document match = new Document();
+        if (!includeInactive) {
+            match.append("active", true);
+        }
         if (excluded != Facet.BRAND && !filter.brand().isEmpty()) {
             match.append("brand", new Document("$in", new ArrayList<>(filter.brand())));
         }
@@ -26,17 +33,30 @@ final class CatalogQueries {
         if (excluded != Facet.SCENT && !filter.scent().isEmpty()) {
             match.append("scentFamilies", new Document("$in", names(filter.scent())));
         }
-        match.append("variants", new Document("$elemMatch",
-                variantQuery(filter,
-                        excluded != Facet.VOLUME,
-                        excluded != Facet.PRICE,
-                        excluded != Facet.STOCK && filter.onlyInStock())));
+        Document variants = variantQuery(filter,
+                excluded != Facet.VOLUME,
+                excluded != Facet.PRICE,
+                excluded != Facet.STOCK && filter.onlyInStock(),
+                includeInactive);
+        // Для менеджера без фильтров по вариантам условие пустое: пропускаем его,
+        // чтобы продукты без вариантов тоже были видны
+        if (!variants.isEmpty()) {
+            match.append("variants", new Document("$elemMatch", variants));
+        }
         return match;
     }
 
     static Document variantQuery(CatalogFilter filter, boolean withVolume, boolean withPrice,
                                  boolean requireInStock) {
-        Document query = new Document("active", true);
+        return variantQuery(filter, withVolume, withPrice, requireInStock, false);
+    }
+
+    static Document variantQuery(CatalogFilter filter, boolean withVolume, boolean withPrice,
+                                 boolean requireInStock, boolean includeInactive) {
+        Document query = new Document();
+        if (!includeInactive) {
+            query.append("active", true);
+        }
         if (requireInStock) {
             query.append("inStock", true);
         }
@@ -52,16 +72,11 @@ final class CatalogQueries {
         return query;
     }
 
-    static Document unwoundVariantMatch(CatalogFilter filter, boolean withVolume, boolean withPrice) {
-        Document prefixed = new Document();
-        variantQuery(filter, withVolume, withPrice, filter.onlyInStock())
-                .forEach((key, value) -> prefixed.append("variants." + key, value));
-        return prefixed;
-    }
-
-    static Document matchedVariants(CatalogFilter filter) {
+    static Document matchedVariants(CatalogFilter filter, boolean includeInactive) {
         List<Document> and = new ArrayList<>();
-        and.add(new Document("$eq", List.of("$$v.active", true)));
+        if (!includeInactive) {
+            and.add(new Document("$eq", List.of("$$v.active", true)));
+        }
         if (filter.onlyInStock()) {
             and.add(new Document("$eq", List.of("$$v.inStock", true)));
         }
@@ -74,9 +89,17 @@ final class CatalogQueries {
         if (filter.priceMax() != null) {
             and.add(new Document("$lte", List.of("$$v.price", new Decimal128(filter.priceMax()))));
         }
+        Object cond = and.isEmpty() ? Boolean.TRUE : new Document("$and", and);
         return new Document("$filter", new Document("input", "$variants")
                 .append("as", "v")
-                .append("cond", new Document("$and", and)));
+                .append("cond", cond));
+    }
+
+    static Document unwoundVariantMatch(CatalogFilter filter, boolean withVolume, boolean withPrice) {
+        Document prefixed = new Document();
+        variantQuery(filter, withVolume, withPrice, filter.onlyInStock())
+                .forEach((key, value) -> prefixed.append("variants." + key, value));
+        return prefixed;
     }
 
     private static Document priceRange(CatalogFilter filter) {

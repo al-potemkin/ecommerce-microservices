@@ -28,8 +28,11 @@ public class CatalogService {
     private final FilterUniverseService universeService;
     private final CatalogMapper mapper;
 
-    public PageResponse<CatalogItemResponse> findProductsFromCatalog(CatalogFilter filter) {
-        return mapper.toPageResponse(queryRepository.search(filter));
+    public PageResponse<CatalogItemResponse> findProductsFromCatalog(CatalogFilter filter, boolean includeInactive) {
+        return mapper.toPageResponse(
+                queryRepository.search(filter, includeInactive),
+                includeInactive
+        );
     }
 
     public CatalogFacetsResponse fetchCatalogFilters(CatalogFilter filter) {

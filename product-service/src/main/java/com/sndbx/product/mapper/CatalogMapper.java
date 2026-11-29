@@ -4,6 +4,7 @@ import com.sndbx.product.dto.response.CatalogItemResponse;
 import com.sndbx.product.dto.response.PageResponse;
 import com.sndbx.product.model.CatalogItemView;
 import com.sndbx.product.model.Variant;
+import org.mapstruct.Context;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.Named;
@@ -15,10 +16,11 @@ import java.util.List;
 public interface CatalogMapper {
 
     @Mapping(target = "volumes", source = "matchedVariants", qualifiedByName = "volumesOf")
-    CatalogItemResponse toItem(CatalogItemView view);
+    @Mapping(target = "active", expression = "java(manager ? view.active() : null)")
+    CatalogItemResponse toItem(CatalogItemView view, @Context boolean manager);
 
     @Mapping(target = "page", source = "number")
-    PageResponse<CatalogItemResponse> toPageResponse(Page<CatalogItemView> page);
+    PageResponse<CatalogItemResponse> toPageResponse(Page<CatalogItemView> page, @Context boolean manager);
 
     @Named("volumesOf")
     default List<Integer> volumesOf(List<Variant> variants) {

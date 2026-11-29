@@ -11,5 +11,6 @@ public record CatalogItemView(
         String mainImage,
         List<Variant> matchedVariants,
         BigDecimal minPrice,
-        boolean inStock) {
+        boolean inStock,
+        boolean active) {
 }

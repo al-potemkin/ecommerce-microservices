@@ -131,7 +131,8 @@ public interface ProductApi {
     )
     @ApiResponse(responseCode = "200", description = "Product catalog successfully retrieved. Returns a paginated list of active products matching the specified filters and sorting criteria.")
     @GetMapping
-    PageResponse<CatalogItemResponse> getProductCatalog(@ParameterObject @Valid CatalogFilter filter);
+    PageResponse<CatalogItemResponse> getProductCatalog(@ParameterObject @Valid CatalogFilter filter,
+                                                        HttpServletRequest request);
 
 
     @PublicEndpoint

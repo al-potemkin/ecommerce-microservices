@@ -251,20 +251,15 @@ services:
         chown mongodb:mongodb /data/configdb/keyfile
         exec docker-entrypoint.sh mongod --replSet rs0 --keyFile /data/configdb/keyfile --bind_ip_all
     environment:
-#      MONGO_INITDB_DATABASE: products
       MONGO_INITDB_ROOT_USERNAME: ${PRODUCT_MONGO_ROOT_USER}
       MONGO_INITDB_ROOT_PASSWORD: ${PRODUCT_MONGO_ROOT_PASSWORD:?PRODUCT_MONGO_ROOT_PASSWORD is required}
       PRODUCT_DB_NAME: ${PRODUCT_DB_NAME}
       PRODUCT_DB_USER: ${PRODUCT_DB_USER}
       PRODUCT_DB_PASSWORD: ${PRODUCT_DB_PASSWORD:?PRODUCT_DB_PASSWORD is required}
-#    ports:
-#      - "127.0.0.1:27017:27017"
     volumes:
       - product-mongo-data:/data/db
       - ./product-service/docker/mongo/init-mongo.js:/docker-entrypoint-initdb.d/init-mongo.js:ro
       - ./product-service/docker/mongo/healthcheck.js:/healthcheck.js:ro
-#      - ./product-service/docker/mongo/seed-products.js:/docker-entrypoint-initdb.d/seed-products.js:ro
-#      - ./product-service/docker/mongo/parhumes.json:/docker-entrypoint-initdb.d/parhumes.json:ro
     # Логика инициализации replica set вынесена в скрипт.
     healthcheck:
       test:
