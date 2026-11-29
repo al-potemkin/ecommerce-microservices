@@ -44,9 +44,10 @@ public class CatalogQueryRepository {
     private List<Document> pipeline(CatalogFilter filter, Document match) {
         boolean sortByPrice = filter.sort() == CatalogSort.PRICE_ASC
                 || filter.sort() == CatalogSort.PRICE_DESC;
+        boolean computeBeforePaging = sortByPrice || !filter.onlyInStock();
 
         List<Document> page = List.of(
-                sortStage(filter.sort()),
+                sortStage(filter),
                 new Document("$skip", (long) filter.page() * filter.size()),
                 new Document("$limit", filter.size()));
 
@@ -59,7 +60,7 @@ public class CatalogQueryRepository {
 
         List<Document> stages = new ArrayList<>();
         stages.add(new Document("$match", match));
-        if (sortByPrice) {
+        if (computeBeforePaging) {
             stages.addAll(computeVariants);
             stages.addAll(page);
         } else {
@@ -79,13 +80,19 @@ public class CatalogQueryRepository {
         return stages;
     }
 
-    private Document sortStage(CatalogSort sort) {
-        Document order = switch (sort) {
+    private Document sortStage(CatalogFilter filter) {
+        Document order = new Document();
+        if (!filter.onlyInStock()) {
+            order.append("inStock", -1);
+        }
+        Document selected = switch (filter.sort()) {
             case NEWEST -> new Document("createdAt", -1);
             case PRICE_ASC -> new Document("minPrice", 1);
             case PRICE_DESC -> new Document("minPrice", -1);
             case NAME -> new Document("name", 1);
         };
-        return new Document("$sort", order.append("_id", 1));
+        order.putAll(selected);
+        order.append("_id", 1);
+        return new Document("$sort", order);
     }
 }
