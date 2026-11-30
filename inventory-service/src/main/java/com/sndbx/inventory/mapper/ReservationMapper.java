@@ -20,6 +20,7 @@ public interface ReservationMapper {
                 orderId,
                 first.getStatus(),
                 first.getExpiresAt(),
-                reservations.stream().map(this::toItem).toList());
+                reservations.stream().map(this::toItem).toList()
+        );
     }
 }

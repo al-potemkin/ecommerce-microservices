@@ -16,8 +16,10 @@ import java.util.List;
 @Component
 public class ReservationCleaner {
 
-    private static final List<ReservationStatus> FINISHED =
-            List.of(ReservationStatus.COMMITTED, ReservationStatus.RELEASED);
+    private static final List<ReservationStatus> FINISHED = List.of(
+            ReservationStatus.COMMITTED,
+            ReservationStatus.RELEASED
+    );
 
     private final ReservationRepository repository;
     private final Duration retention;

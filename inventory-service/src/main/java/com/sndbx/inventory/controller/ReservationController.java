@@ -33,6 +33,6 @@ public class ReservationController implements ReservationApi {
 
     @Override
     public ReservationResponse get(String orderId) {
-        return reservationService.get(orderId);
+        return reservationService.getOrderReservations(orderId);
     }
 }

@@ -58,7 +58,7 @@ public interface StockApi {
             @ApiResponse(responseCode = "404", description = "Stock item not found", content = @Content)
     })
     @PostMapping("/{sku}/receipts")
-    StockItemResponse receive(@Parameter(ref = "#/components/parameters/VariantSku") @PathVariable String sku,
+    StockItemResponse restock(@Parameter(ref = "#/components/parameters/VariantSku") @PathVariable String sku,
                               @Valid @RequestBody ReceiveStockRequest request);
 
 

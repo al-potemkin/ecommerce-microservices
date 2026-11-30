@@ -12,19 +12,24 @@ public class OpenApiParametersConfig {
     @Bean
     public OpenApiCustomizer pathParameters() {
         return openApi -> openApi.getComponents()
-                .addParameters("Sku", new Parameter()
-                        .name("sku")
-                        .in("path")
-                        .required(true)
-                        .description("Variant SKU")
-                        .schema(new StringSchema())
-                        .example("DIOR-SAUV-100"))
-                .addParameters("OrderId", new Parameter()
-                        .name("orderId")
-                        .in("path")
-                        .required(true)
-                        .description("Order ID")
-                        .schema(new StringSchema())
-                        .example("0aff518c-155c-3084-9e7b-83619b1dbfc2"));
+                .addParameters("Sku",
+                        new Parameter()
+                                .name("sku")
+                                .in("path")
+                                .required(true)
+                                .description("Variant SKU")
+                                .schema(new StringSchema())
+                                .example("DIOR-SAUV-100")
+                )
+
+                .addParameters("OrderId",
+                        new Parameter()
+                                .name("orderId")
+                                .in("path")
+                                .required(true)
+                                .description("Order ID")
+                                .schema(new StringSchema())
+                                .example("0aff518c-155c-3084-9e7b-83619b1dbfc2")
+                );
     }
 }

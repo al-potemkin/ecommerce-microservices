@@ -9,6 +9,7 @@ import org.springframework.kafka.config.TopicBuilder;
 public class KafkaTopicConfig {
     public static final String INVENTORY_EVENTS = "inventory-events";
     public static final String RESERVATION_EVENTS = "reservation-events";
+
     private static final String INVENTORY_EVENTS_DLT = "inventory-events.DLT";
     private static final String RESERVATION_EVENTS_DLT = "reservation-events.DLT";
 

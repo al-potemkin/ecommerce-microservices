@@ -19,21 +19,21 @@ public class StockController implements StockApi {
 
     @Override
     public PageResponse<StockItemResponse> list(String productId, int page, int size) {
-        return stockService.findAll(productId, page, size);
+        return stockService.getStockLevels(productId, page, size);
     }
 
     @Override
     public StockItemResponse get(String sku) {
-        return stockService.get(sku);
+        return stockService.getStockItemBySku(sku);
     }
 
     @Override
-    public StockItemResponse receive(String sku, ReceiveStockRequest request) {
-        return stockService.receive(sku, request.quantity());
+    public StockItemResponse restock(String sku, ReceiveStockRequest request) {
+        return stockService.replenishStock(sku, request.quantity());
     }
 
     @Override
     public StockItemResponse setOnHand(String sku, SetOnHandRequest request) {
-        return stockService.setOnHand(sku, request.onHand());
+        return stockService.recordStocktake(sku, request.onHand());
     }
 }

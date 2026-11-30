@@ -7,20 +7,20 @@ import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
-public class StockAvailability {
+public class StockAvailabilityTracker {
 
     private final OutboxRecorder outboxRecorder;
 
-    public int of(StockItem item) {
+    public static int calculateAvailableQuantity(StockItem item) {
         return item.getOnHand() - item.getReserved();
     }
 
     public void recordChange(StockItem item, int availableBefore) {
-        int availableAfter = of(item);
+        int availableAfter = calculateAvailableQuantity(item);
         if (availableBefore <= 0 && availableAfter > 0) {
-            outboxRecorder.record(StockEventType.SKU_IN_STOCK, item.getSku());
+            outboxRecorder.recordStockAvailabilityChanged(StockEventType.SKU_IN_STOCK, item.getSku());
         } else if (availableBefore > 0 && availableAfter <= 0) {
-            outboxRecorder.record(StockEventType.SKU_OUT_OF_STOCK, item.getSku());
+            outboxRecorder.recordStockAvailabilityChanged(StockEventType.SKU_OUT_OF_STOCK, item.getSku());
         }
     }
 }

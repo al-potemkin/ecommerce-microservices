@@ -22,6 +22,8 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
             """)
     List<Reservation> findByOrderId(@Param("orderId") String orderId);
 
+    boolean existsByOrderIdAndStatus(String orderId, ReservationStatus status);
+
     @Query("""
             select distinct r.orderId from Reservation r
             where r.status = :status and r.expiresAt < :now

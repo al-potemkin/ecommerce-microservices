@@ -17,8 +17,6 @@ import java.util.Optional;
 public interface StockItemRepository extends JpaRepository<StockItem, String> {
     Optional<StockItem> findBySku(String sku);
 
-    boolean existsBySku(String sku);
-
     Page<StockItem> findByProductId(String productId, Pageable pageable);
 
     @Modifying
@@ -31,7 +29,7 @@ public interface StockItemRepository extends JpaRepository<StockItem, String> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from StockItem s where s.sku in :skus order by s.sku")
-    List<StockItem> lockBySkus(@Param("skus") Collection<String> skus);
+    List<StockItem> lockStockItemsBySkus(@Param("skus") Collection<String> skus);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
@@ -39,5 +37,5 @@ public interface StockItemRepository extends JpaRepository<StockItem, String> {
             where s.id in (select r.stockItem.id from Reservation r where r.orderId = :orderId)
             order by s.sku
             """)
-    List<StockItem> lockByOrderId(@Param("orderId") String orderId);
+    List<StockItem> lockStockItemsByOrderId(@Param("orderId") String orderId);
 }
