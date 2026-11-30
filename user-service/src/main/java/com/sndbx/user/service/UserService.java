@@ -10,6 +10,7 @@ import com.sndbx.user.mapper.UserAddressMapper;
 import com.sndbx.user.mapper.UserProfileMapper;
 import com.sndbx.user.repository.UserProfileRepository;
 import lombok.RequiredArgsConstructor;
+import org.apache.logging.log4j.util.Strings;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,18 +24,18 @@ import java.util.UUID;
 public class UserService {
 
     private final UserProfileRepository repository;
-    private final UserProfileMapper mapper;
+    private final UserProfileMapper userProfileMapper;
     private final UserAddressMapper addressMapper;
 
     @Transactional(readOnly = true)
     public UserProfile getProfile(Jwt jwt) {
-        return findOrBuild(jwt);
+        return findOrBuildProfile(jwt);
     }
 
     @Transactional
     public UserProfile updateProfile(Jwt jwt, UpdateProfileRequest request) {
-        UserProfile profile = findOrBuild(jwt);
-        mapper.update(request, profile);
+        UserProfile profile = findOrBuildProfile(jwt);
+        userProfileMapper.update(request, profile);
         if (request.address() != null) {
             applyAddress(profile, request.address(), "address.");
         }
@@ -43,12 +44,12 @@ public class UserService {
 
     @Transactional
     public UserProfile updateAddress(Jwt jwt, AddressRequest request) {
-        UserProfile profile = findOrBuild(jwt);
-        applyAddress(profile, request, "");
+        UserProfile profile = findOrBuildProfile(jwt);
+        applyAddress(profile, request, Strings.EMPTY);
         return repository.save(profile);
     }
 
-    private UserProfile findOrBuild(Jwt jwt) {
+    private UserProfile findOrBuildProfile(Jwt jwt) {
         UUID id = UUID.fromString(jwt.getSubject());
         return repository.findById(id).orElseGet(() -> {
             UserProfile profile = new UserProfile();

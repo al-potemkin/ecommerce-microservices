@@ -3,16 +3,21 @@ spring:
     name: user-service
   lifecycle:
     timeout-per-shutdown-phase: 20s
+
+  # --- Database ---------------------------------------------------------------
   datasource:
-    url: jdbc:postgresql://${USER_DB_HOST:localhost}:${USER_DB_PORT:5432}/${USER_DB_NAME}
+    url: jdbc:postgresql://${USER_DB_HOST}:${USER_DB_PORT}/${USER_DB_NAME}
     username: ${USER_DB_USER}
     password: ${USER_DB_PASSWORD}
+
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: validate
     properties:
-      "hibernate.jdbc.time_zone": UTC
+      "[hibernate.jdbc.time_zone]": UTC
+
+  # --- Security ---------------------------------------------------------------
   security:
     oauth2:
       resourceserver:
@@ -20,11 +25,11 @@ spring:
           issuer-uri: ${JWT_ISSUER_URI}
           jwk-set-uri: ${JWT_JWK_SET_URI}
 
+server:
+  shutdown: graceful
+
+# --- Actuator / Observability -------------------------------------------------
 management:
-  otlp:
-    metrics:
-      export:
-        enabled: false
   endpoints:
     web:
       exposure:
@@ -38,20 +43,22 @@ management:
           include: readinessState,db
   tracing:
     sampling:
-      probability: 1.0
+      probability: 0.1
     export:
       otlp:
+        enabled: false
+  otlp:
+    metrics:
+      export:
         enabled: false
   logging:
     export:
       otlp:
         enabled: false
 
+# --- Swagger / OpenAPI --------------
 springdoc:
   api-docs:
     enabled: false
   swagger-ui:
     enabled: false
-
-server:
-  shutdown: graceful

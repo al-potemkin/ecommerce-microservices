@@ -1,3 +1,12 @@
+spring:
+  management:
+  tracing:
+    sampling:
+      probability: 1.0
+  endpoint:
+    health:
+      show-details: always
+
 springdoc:
   api-docs:
     enabled: true
@@ -11,8 +20,3 @@ app:
   openapi:
     token-url: ${KEYCLOAK_PUBLIC_URL:http://localhost:8180}/realms/ecommerce/protocol/openid-connect/token
     auth-url: ${KEYCLOAK_PUBLIC_URL:http://localhost:8180}/realms/ecommerce/protocol/openid-connect/auth
-
-management:
-  endpoint:
-    health:
-      show-details: always

@@ -18,7 +18,8 @@ import org.springframework.security.web.server.authorization.ServerAccessDeniedH
 public class SecurityConfig {
 
     @Bean
-    SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http, ErrorResponder errors) {
+    SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http,
+                                                  ErrorResponder errors) {
         ServerAuthenticationEntryPoint unauthorized = (exchange, ex) -> {
             exchange.getResponse().getHeaders().set(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
             return errors.write(exchange, ErrorCode.UNAUTHORIZED);
@@ -35,6 +36,7 @@ public class SecurityConfig {
                         .pathMatchers("/api/products/**").hasRole("PRODUCT_MANAGER")
                         .pathMatchers("/api/inventory/**").hasRole("INVENTORY_MANAGER")
                         .anyExchange().authenticated())
+
                 .oauth2ResourceServer(oauth -> oauth
                         .authenticationEntryPoint(unauthorized)
                         .accessDeniedHandler(forbidden)

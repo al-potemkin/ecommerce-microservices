@@ -26,9 +26,11 @@ public class SecurityConfig {
                         .requestMatchers("/internal/**").hasRole("INTERNAL_SERVICE")
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .anyRequest().authenticated())
+
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint(problemHandler)
                         .accessDeniedHandler(problemHandler))
+
                 .oauth2ResourceServer(oauth -> oauth
                         .authenticationEntryPoint(problemHandler)
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));

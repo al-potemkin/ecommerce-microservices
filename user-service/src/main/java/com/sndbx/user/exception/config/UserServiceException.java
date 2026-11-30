@@ -11,8 +11,4 @@ public abstract class UserServiceException extends ServiceException {
     protected UserServiceException(ErrorCode errorCode, String message, List<ApiProblem.FieldError> errors) {
         super(errorCode, message, errors);
     }
-
-    protected UserServiceException(ErrorCode errorCode, String message) {
-        super(errorCode, message);
-    }
 }
