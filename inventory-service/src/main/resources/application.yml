@@ -2,17 +2,20 @@ spring:
   application:
     name: inventory-service
 
+  # --- Database ---------------------------------------------------------------
   datasource:
-    url: jdbc:postgresql://${INVENTORY_DB_HOST:localhost}:${INVENTORY_DB_PORT:5433}/${INVENTORY_DB_NAME:inventory}
-    username: ${INVENTORY_DB_USER:inventory_app}
+    url: jdbc:postgresql://${INVENTORY_DB_HOST}:${INVENTORY_DB_PORT}/${INVENTORY_DB_NAME}
+    username: ${INVENTORY_DB_USER}
     password: ${INVENTORY_DB_PASSWORD}
+
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: validate
     properties:
-      "hibernate.jdbc.time_zone": UTC
+      "[hibernate.jdbc.time_zone]": UTC
 
+  # --- Security ---------------------------------------------------------------
   security:
     oauth2:
       resourceserver:
@@ -20,6 +23,7 @@ spring:
           issuer-uri: ${JWT_ISSUER_URI}
           jwk-set-uri: ${JWT_JWK_SET_URI}
 
+  # --- Kafka ------------------------------------------------------------------
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
     producer:
@@ -28,7 +32,7 @@ spring:
       properties:
         "[max.block.ms]": 5000
         "[schema.registry.url]": ${SCHEMA_REGISTRY_URL}
-        "[auto.register.schemas]": true
+        "[auto.register.schemas]": false
         "[avro.remove.java.properties]": true
     consumer:
       group-id: inventory-service
@@ -40,21 +44,8 @@ spring:
         "[schema.registry.url]": ${SCHEMA_REGISTRY_URL}
         "[specific.avro.reader]": true
 
+# --- Actuator / Observability -------------------------------------------------
 management:
-  otlp:
-    metrics:
-      export:
-        enabled: false
-  tracing:
-    sampling:
-      probability: 1.0
-    export:
-      otlp:
-        enabled: false
-  logging:
-    export:
-      otlp:
-        enabled: false
   endpoints:
     web:
       exposure:
@@ -66,7 +57,29 @@ management:
       group:
         readiness:
           include: readinessState,db
+  tracing:
+    sampling:
+      probability: 0.1
+    export:
+      otlp:
+        enabled: false
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  logging:
+    export:
+      otlp:
+        enabled: false
 
+# --- Swagger / OpenAPI (по умолчанию выключен, включается в dev) --------------
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+# --- Application-specific -----------------------------------------------------
 app:
   kafka:
     schema-registry-url: ${SCHEMA_REGISTRY_URL}
@@ -78,17 +91,13 @@ app:
       initial-interval-ms: 1000
       multiplier: 2.0
       max-interval-ms: 10000
+
   outbox:
     poll-delay-ms: 1000
     retention-days: 7
+
   reservation:
-    ttl-minutes: 1 #15
+    ttl-minutes: 15
     expiry-poll-delay-ms: 60000
     retention-days: 30
     cleanup-cron: "0 30 3 * * *"
-
-springdoc:
-  api-docs:
-    enabled: false
-  swagger-ui:
-    enabled: false

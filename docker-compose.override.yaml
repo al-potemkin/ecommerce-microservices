@@ -78,6 +78,24 @@ services:
       - "127.0.0.1:8083:8080"
     networks: [ backend, edge ]
 
+  inventory-db-seed:
+    image: postgres:16
+    container_name: inventory-db-seed
+    restart: "no"
+    volumes:
+      - ./inventory-service/docker/postgres/init-data.sql:/init-data.sql:ro
+    environment:
+      PGHOST: inventory-db
+      PGDATABASE: ${INVENTORY_DB_NAME}
+      PGUSER: ${INVENTORY_DB_USER}
+      PGPASSWORD: ${INVENTORY_DB_PASSWORD}
+    depends_on:
+      inventory-service:
+        condition: service_healthy
+    entrypoint: ["psql"]
+    command: ["-v", "ON_ERROR_STOP=1", "-1", "-f", "/init-data.sql"]
+    networks: [ backend ]
+
   # ----------- catalog (product) -----------
   product-service:
     profiles: [ catalog ]
