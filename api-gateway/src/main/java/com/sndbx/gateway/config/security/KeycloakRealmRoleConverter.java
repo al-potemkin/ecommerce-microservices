@@ -1,4 +1,4 @@
-package com.sndbx.gateway.converter;
+package com.sndbx.gateway.config.security;
 
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.core.GrantedAuthority;

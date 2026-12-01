@@ -1,17 +1,27 @@
 app:
   rate-limit:
     ip:
-      requests: 200 # test_value: 3, default value 200
+      requests: 200
       window-seconds: 10
+    user:
+      replenish-rate: 10
+      burst-capacity: 20
+      requested-tokens: 1
 
 spring:
   application:
     name: api-gateway
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+  # --- Redis (rate limiter) ---------------------------------------------------
   data:
     redis:
       host: ${REDIS_HOST}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD}
+
+  # --- Gateway ----------------------------------------------------------------
   cloud:
     gateway:
       server:
@@ -19,7 +29,7 @@ spring:
           observability:
             enabled: true
           httpclient:
-            connect-timeout: 2000
+            connect-timeout: 2000          # мс
             response-timeout: 5s
           routes:
             - id: user-service
@@ -60,9 +70,8 @@ spring:
                     fallbackUri: forward:/fallback/inventory-service
           globalcors:
             cors-configurations:
-              '[/**]':
-                allowedOrigins:
-                  - "http://localhost:5173"
+              "[/**]":
+                allowedOrigins: ${CORS_ALLOWED_ORIGINS}
                 allowedMethods: [ GET, POST, PUT, PATCH, DELETE, OPTIONS ]
                 allowedHeaders: [ Authorization, Content-Type, traceparent, Idempotency-Key ]
                 exposedHeaders: [ Retry-After, X-RateLimit-Remaining ]
@@ -72,26 +81,23 @@ spring:
             - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_FIRST
             - name: RequestRateLimiter
               args:
-                redis-rate-limiter.replenishRate: 10 # test_value: 3, default value 10
-                redis-rate-limiter.burstCapacity: 20 # test_value: 2, default value 20
-                redis-rate-limiter.requestedTokens: 1
+                redis-rate-limiter.replenishRate: ${app.rate-limit.user.replenish-rate}
+                redis-rate-limiter.burstCapacity: ${app.rate-limit.user.burst-capacity}
+                redis-rate-limiter.requestedTokens: ${app.rate-limit.user.requested-tokens}
                 key-resolver: "#{@userKeyResolver}"
+
+  # --- Security ---------------------------------------------------------------
   security:
     oauth2:
       resourceserver:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI}
 
+server:
+  shutdown: graceful
 
+# --- Actuator / Observability -------------------------------------------------
 management:
-  otlp:
-    metrics:
-      export:
-        enabled: false
-    tracing:
-      export:
-        otlp:
-          enabled: false
   endpoints:
     web:
       exposure:
@@ -101,7 +107,22 @@ management:
       show-details: never
       probes:
         enabled: true
+  tracing:
+    sampling:
+      probability: 0.1
+    export:
+      otlp:
+        enabled: false
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  logging:
+    export:
+      otlp:
+        enabled: false
 
+# --- Swagger / OpenAPI (по умолчанию выключен, включается в dev) --------------
 springdoc:
   api-docs:
     enabled: false

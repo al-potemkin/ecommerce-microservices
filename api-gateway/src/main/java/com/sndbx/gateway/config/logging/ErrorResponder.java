@@ -1,7 +1,7 @@
-package com.sndbx.gateway.handler;
+package com.sndbx.gateway.config.logging;
 
-import com.sndbx.gateway.config.utility.ApiProblem;
-import com.sndbx.gateway.config.utility.ErrorCode;
+import com.sndbx.gateway.exception.ApiProblem;
+import com.sndbx.gateway.exception.ErrorCode;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.support.ServerWebExchangeUtils;
 import org.springframework.http.MediaType;

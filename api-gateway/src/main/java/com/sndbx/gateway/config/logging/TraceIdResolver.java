@@ -1,4 +1,4 @@
-package com.sndbx.gateway.handler;
+package com.sndbx.gateway.config.logging;
 
 import io.micrometer.tracing.Span;
 import io.micrometer.tracing.Tracer;

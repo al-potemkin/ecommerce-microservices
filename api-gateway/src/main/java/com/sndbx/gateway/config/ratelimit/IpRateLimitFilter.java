@@ -1,7 +1,7 @@
-package com.sndbx.gateway.config;
+package com.sndbx.gateway.config.ratelimit;
 
-import com.sndbx.gateway.config.utility.ErrorCode;
-import com.sndbx.gateway.handler.ErrorResponder;
+import com.sndbx.gateway.exception.ErrorCode;
+import com.sndbx.gateway.config.logging.ErrorResponder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;

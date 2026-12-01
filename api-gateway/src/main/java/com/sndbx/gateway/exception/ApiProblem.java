@@ -1,4 +1,4 @@
-package com.sndbx.gateway.config.utility;
+package com.sndbx.gateway.exception;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;

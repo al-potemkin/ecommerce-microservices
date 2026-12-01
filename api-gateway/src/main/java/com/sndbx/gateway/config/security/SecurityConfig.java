@@ -1,8 +1,7 @@
-package com.sndbx.gateway.config;
+package com.sndbx.gateway.config.security;
 
-import com.sndbx.gateway.config.utility.ErrorCode;
-import com.sndbx.gateway.converter.KeycloakRealmRoleConverter;
-import com.sndbx.gateway.handler.ErrorResponder;
+import com.sndbx.gateway.exception.ErrorCode;
+import com.sndbx.gateway.config.logging.ErrorResponder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;

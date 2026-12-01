@@ -1,7 +1,7 @@
 package com.sndbx.gateway.controller;
 
-import com.sndbx.gateway.config.utility.ErrorCode;
-import com.sndbx.gateway.handler.ErrorResponder;
+import com.sndbx.gateway.exception.ErrorCode;
+import com.sndbx.gateway.config.logging.ErrorResponder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;

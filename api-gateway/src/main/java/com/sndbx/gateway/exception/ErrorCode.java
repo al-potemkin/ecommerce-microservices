@@ -1,4 +1,4 @@
-package com.sndbx.gateway.config.utility;
+package com.sndbx.gateway.exception;
 
 import org.springframework.http.HttpStatus;
 

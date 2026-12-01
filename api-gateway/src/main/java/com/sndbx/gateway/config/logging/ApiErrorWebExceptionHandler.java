@@ -1,6 +1,6 @@
-package com.sndbx.gateway.handler;
+package com.sndbx.gateway.config.logging;
 
-import com.sndbx.gateway.config.utility.ErrorCode;
+import com.sndbx.gateway.exception.ErrorCode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.Order;
