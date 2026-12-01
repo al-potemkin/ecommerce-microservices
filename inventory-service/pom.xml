@@ -105,7 +105,6 @@
             <version>0.0.1-SNAPSHOT</version>
         </dependency>
 
-        <!-- Code generation (версия lombok берётся из Spring Boot BOM / lombok.version) -->
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>

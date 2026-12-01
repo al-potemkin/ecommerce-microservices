@@ -1,28 +1,23 @@
-services:
-  inventory:
-    url: ${INVENTORY_URL:http://localhost:8082}
-  product:
-    url: ${PRODUCT_URL:http://localhost:8080}
-
-
-
-
 spring:
   application:
     name: order-service
   lifecycle:
     timeout-per-shutdown-phase: 20s
+
+  # --- Database ---------------------------------------------------------------
   datasource:
-    url: jdbc:postgresql://${ORDER_DB_HOST:localhost}:${ORDER_DB_PORT:5432}/${ORDER_DB_NAME}
+    url: jdbc:postgresql://${ORDER_DB_HOST}:${ORDER_DB_PORT}/${ORDER_DB_NAME}
     username: ${ORDER_DB_USER}
     password: ${ORDER_DB_PASSWORD}
+
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: validate
     properties:
-      "hibernate.jdbc.time_zone": UTC
+      "[hibernate.jdbc.time_zone]": UTC
 
+  # --- Security ---------------------------------------------------------------
   security:
     oauth2:
       resourceserver:
@@ -40,6 +35,7 @@ spring:
           keycloak:
             token-uri: ${KEYCLOAK_TOKEN_URI}
 
+  # --- Kafka ------------------------------------------------------------------
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
     producer:
@@ -48,7 +44,7 @@ spring:
       properties:
         "[max.block.ms]": 5000
         "[schema.registry.url]": ${SCHEMA_REGISTRY_URL}
-        "[auto.register.schemas]": true
+        "[auto.register.schemas]": false   # в dev включается в application-dev.yaml
         "[avro.remove.java.properties]": true
     consumer:
       group-id: order-service
@@ -60,11 +56,11 @@ spring:
         "[schema.registry.url]": ${SCHEMA_REGISTRY_URL}
         "[specific.avro.reader]": true
 
+server:
+  shutdown: graceful
+
+# --- Actuator / Observability -------------------------------------------------
 management:
-  otlp:
-    metrics:
-      export:
-        enabled: false
   endpoints:
     web:
       exposure:
@@ -73,26 +69,36 @@ management:
     health:
       probes:
         enabled: true
+      group:
+        readiness:
+          include: readinessState,db
   tracing:
     sampling:
-      probability: 1.0
+      probability: 0.1                     # в dev = 1.0
     export:
       otlp:
+        enabled: false
+  otlp:
+    metrics:
+      export:
         enabled: false
   logging:
     export:
       otlp:
         enabled: false
 
+# --- Swagger / OpenAPI (по умолчанию выключен, включается в dev) --------------
 springdoc:
   api-docs:
     enabled: false
   swagger-ui:
     enabled: false
 
+# --- Application-specific -----------------------------------------------------
 app:
   order:
     return-window-days: 14
+
   clients:
     product-service:
       base-url: ${PRODUCT_SERVICE_URL}
@@ -102,6 +108,7 @@ app:
       base-url: ${INVENTORY_SERVICE_URL}
       connect-timeout: 2s
       read-timeout: 5s
+
   kafka:
     topics:
       payment-events: payment-events
@@ -111,41 +118,7 @@ app:
       initial-interval-ms: 1000
       multiplier: 2.0
       max-interval-ms: 10000
+
   outbox:
     poll-delay-ms: 1000
     retention-days: 7
-
-server:
-  shutdown: graceful
-
-#  security:
-#    oauth2:
-#      resourceserver:
-#        jwt:
-#          issuer-uri: ${KEYCLOAK_ISSUER_URI:}
-#
-#  # Kafka properties
-#  kafka:
-#    bootstrap-servers: localhost:29092,localhost:29093,localhost:29094
-#    producer:
-#      key-serializer: org.apache.kafka.common.serialization.UUIDSerializer
-#      value-serializer: io.confluent.kafka.serializers.KafkaAvroSerializer
-#      acks: all
-#      retries: 2147483647
-#      properties:
-#        "max.in.flight.requests.per.connection": 5
-#        "enable.idempotence": true
-#        "schema.registry.url": http://localhost:8087
-#
-#management:
-#  tracing:
-#    sampling:
-#      probability: 1.0
-#  otlp:
-#    metrics:
-#      export:
-#        enabled: false
-#
-#logging:
-#  pattern:
-#    correlation: "[${spring.application.name:},%X{traceId:-},%X{spanId:-}] "

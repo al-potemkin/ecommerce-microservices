@@ -1,3 +1,22 @@
+spring:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092,localhost:29093,localhost:29094}
+    producer:
+      properties:
+        "[schema.registry.url]": ${SCHEMA_REGISTRY_URL:http://localhost:8087}
+        "[auto.register.schemas]": true    # схемы регистрируются автоматически только в dev
+    consumer:
+      properties:
+        "[schema.registry.url]": ${SCHEMA_REGISTRY_URL:http://localhost:8087}
+
+management:
+  tracing:
+    sampling:
+      probability: 1.0                     # трейсим всё
+  endpoint:
+    health:
+      show-details: always
+
 springdoc:
   api-docs:
     enabled: true
@@ -11,8 +30,8 @@ app:
   openapi:
     token-url: ${KEYCLOAK_PUBLIC_URL:http://localhost:8180}/realms/ecommerce/protocol/openid-connect/token
     auth-url: ${KEYCLOAK_PUBLIC_URL:http://localhost:8180}/realms/ecommerce/protocol/openid-connect/auth
-
-management:
-  endpoint:
-    health:
-      show-details: always
+  clients:
+    product-service:
+      base-url: ${PRODUCT_SERVICE_URL:http://localhost:8080}
+    inventory-service:
+      base-url: ${INVENTORY_SERVICE_URL:http://localhost:8082}
