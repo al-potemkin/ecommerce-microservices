@@ -1,4 +1,4 @@
-package com.sndbx.order.config;
+package com.sndbx.order.config.kafka;
 
 import com.sndbx.common.kafka.KafkaNotRetryableExceptions;
 import com.sndbx.order.exception.InvalidOrderTransitionException;

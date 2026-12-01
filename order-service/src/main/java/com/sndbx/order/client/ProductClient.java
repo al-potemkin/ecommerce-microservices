@@ -12,5 +12,5 @@ import java.util.Set;
 public interface ProductClient {
 
     @GetExchange("/variants")
-    List<VariantInfo> getVariants(@RequestParam("skus") Set<String> skus);
+    List<VariantInfo> getVariantsBySkus(@RequestParam("skus") Set<String> skus);
 }

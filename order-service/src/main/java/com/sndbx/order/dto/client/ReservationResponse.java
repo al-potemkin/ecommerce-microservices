@@ -7,5 +7,6 @@ public record ReservationResponse(
         String orderId,
         ReservationStatus status,
         Instant expiresAt,
-        List<ReservationItem> items) {
+        List<ReservationItem> items
+) {
 }

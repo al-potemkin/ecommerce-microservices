@@ -1,8 +1,6 @@
-package com.sndbx.order.mapper;
+package com.sndbx.order.exception.client;
 
 import com.sndbx.common.exception.data.ApiProblem;
-import com.sndbx.order.config.client.DefaultUpstreamErrorMapper;
-import com.sndbx.order.config.client.UpstreamErrorMapper;
 import com.sndbx.order.dto.client.UpstreamProblem;
 import com.sndbx.order.exception.InsufficientStockException;
 import com.sndbx.order.exception.ReservationAlreadyCommittedException;

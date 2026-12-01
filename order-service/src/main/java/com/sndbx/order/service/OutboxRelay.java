@@ -1,6 +1,6 @@
 package com.sndbx.order.service;
 
-import com.sndbx.order.config.KafkaTopicConfig;
+import com.sndbx.order.config.kafka.KafkaTopicConfig;
 import com.sndbx.order.dto.payload.OrderEventPayload;
 import com.sndbx.order.entity.outbox.OutboxEvent;
 import com.sndbx.order.entity.outbox.OutboxStatus;
@@ -27,8 +27,8 @@ public class OutboxRelay {
     private static final int BATCH_SIZE = 100;
     private static final long SEND_TIMEOUT_SECONDS = 10;
 
-    private final OutboxRepository repository;
     private final KafkaTemplate<String, Object> kafkaTemplate;
+    private final OutboxRepository repository;
     private final EventAvroMapper avroMapper;
     private final ObjectMapper objectMapper;
 
@@ -44,23 +44,24 @@ public class OutboxRelay {
     }
 
     private boolean send(OutboxEvent event) {
+        event.setAttempts(event.getAttempts() + 1);
         try {
             OrderEvent message = avroMapper.toAvro(
-                    objectMapper.readValue(event.getPayload(), OrderEventPayload.class));
+                    objectMapper.readValue(event.getPayload(), OrderEventPayload.class)
+            );
             kafkaTemplate.send(KafkaTopicConfig.ORDER_EVENTS, event.getAggregateId(), message)
                     .get(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+
+            event.setStatus(OutboxStatus.SENT);
+            event.setSentAt(Instant.now());
+            return true;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return false;
         } catch (Exception e) {
-            log.warn("Outbox event {} ({}) was not sent, will retry: {}",
-                    event.getEventId(), event.getType(), e.toString());
+            log.warn("Outbox event {} ({}) was not sent, will retry: {}", event.getEventId(), event.getType(), e.toString());
             event.setAttempts(event.getAttempts() + 1);
             return false;
         }
-        event.setStatus(OutboxStatus.SENT);
-        event.setSentAt(Instant.now());
-        event.setAttempts(event.getAttempts() + 1);
-        return true;
     }
 }

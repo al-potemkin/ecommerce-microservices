@@ -32,17 +32,17 @@ public class OrderController implements OrderApi {
 
     @Override
     public PageResponse<OrderSummaryResponse> list(Jwt jwt, int page, int size) {
-        return orderService.list(UUID.fromString(jwt.getSubject()), page, size);
+        return orderService.listCustomerOrders(UUID.fromString(jwt.getSubject()), page, size);
     }
 
     @Override
     public OrderResponse get(Jwt jwt, UUID id) {
-        return orderService.get(UUID.fromString(jwt.getSubject()), id);
+        return orderService.getCustomerOrder(UUID.fromString(jwt.getSubject()), id);
     }
 
     @Override
     public OrderResponse cancel(Jwt jwt, UUID id) {
-        return orderService.cancel(UUID.fromString(jwt.getSubject()), id);
+        return orderService.cancelCustomerOrder(UUID.fromString(jwt.getSubject()), id);
     }
 
     @Override

@@ -11,7 +11,7 @@ import java.time.Duration;
 public class ProductClientConfig {
 
     @Bean
-    ProductClient productServiceApi(
+    ProductClient productClient(
             ServiceClientFactory factory,
             @Value("${app.clients.product-service.base-url}") String baseUrl,
             @Value("${app.clients.product-service.connect-timeout}") Duration connectTimeout,

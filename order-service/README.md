@@ -88,7 +88,12 @@ inventory-service ──◄ Kafka: order-events (ORDER_RETURNED → возвра
 
 ```json
 {
-  "items": [{"sku": "SKU-1", "quantity": 2}],
+  "items": [
+    {
+      "sku": "SKU-1",
+      "quantity": 2
+    }
+  ],
   "delivery": {
     "recipientName": "Иван Петренко",
     "recipientPhone": "+380501234567",

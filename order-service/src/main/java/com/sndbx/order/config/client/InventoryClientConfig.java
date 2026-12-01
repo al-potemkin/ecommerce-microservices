@@ -1,7 +1,7 @@
 package com.sndbx.order.config.client;
 
 import com.sndbx.order.client.InventoryClient;
-import com.sndbx.order.mapper.InventoryErrorMapper;
+import com.sndbx.order.exception.client.InventoryErrorMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

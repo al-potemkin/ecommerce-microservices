@@ -1,4 +1,4 @@
-package com.sndbx.order.config.client;
+package com.sndbx.order.exception.client;
 
 import org.springframework.web.client.RestClientResponseException;
 

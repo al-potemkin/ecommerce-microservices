@@ -55,12 +55,13 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class OrderService {
 
-    private final OrderRepository orderRepository;
-    private final OrderMapper mapper;
-    private final ProductClient productClient;
+    private final TransactionTemplate transactionTemplate;
     private final InventoryClient inventoryClient;
+    private final ProductClient productClient;
+
+    private final OrderRepository orderRepository;
     private final OutboxRecorder outboxRecorder;
-    private final TransactionTemplate tx;
+    private final OrderMapper orderMapper;
 
     @Value("${app.order.return-window-days}")
     private int returnWindowDays;
@@ -76,49 +77,56 @@ public class OrderService {
      * соединение с БД нельзя. Сохранение выполняет сам репозиторий в своей транзакции.
      */
     public OrderResponse create(UUID userId, String idempotencyKey, CreateOrderRequest request) {
-        UUID orderId = deterministicOrderId(userId, idempotencyKey);
+        UUID orderId = createDeterministicOrderId(userId, idempotencyKey);
+        log.info("Creating {} order for user: {}, idempotency key: {}", orderId, userId, idempotencyKey);
 
-        Optional<Order> existing = orderRepository.findWithItemsById(orderId);
-        if (existing.isPresent()) {
+        Optional<Order> existingOrder = orderRepository.findWithItemsById(orderId);
+        if (existingOrder.isPresent()) {
             log.info("Idempotent replay for order {}", orderId);
-            return mapper.toResponse(existing.get());
+            return orderMapper.toResponse(existingOrder.get());
         }
 
-        Map<String, Integer> requested = mergeBySku(request.items());
-        Map<String, VariantInfo> variants = loadAvailableVariants(requested.keySet());
+        Map<String, Integer> requestedQuantities = aggregateQuantitiesBySku(request.items());
+        Map<String, VariantInfo> variants = fetchAvailableVariants(requestedQuantities.keySet());
 
-        ReservationResponse reservation = reserve(orderId, requested);
+        ReservationResponse reservation = reserveItems(orderId, requestedQuantities);
+        log.info("Reserved inventory for order {}, expires at: {}", orderId, reservation.expiresAt());
 
-        Order order = buildOrder(orderId, userId, request.delivery(), requested, variants, reservation.expiresAt());
+        Order order = buildOrder(orderId, userId, request.delivery(), requestedQuantities, variants, reservation.expiresAt());
         try {
-            Order saved = tx.execute(status -> {
+            Order saved = transactionTemplate.execute(status -> {
                 Order persisted = orderRepository.save(order);
-                outboxRecorder.record(persisted);
+                outboxRecorder.recordOrderEvent(persisted);
                 return persisted;
             });
-            OrderResponse response = mapper.toResponse(saved);
+            OrderResponse response = orderMapper.toResponse(saved);
             log.info("Created order {} for user {}", orderId, userId);
             return response;
         } catch (DataIntegrityViolationException e) {
+            log.info("Order {} was already created by a concurrent request, returning existing order", orderId);
             // параллельный запрос с тем же ключом успел сохранить заказ раньше
             return orderRepository.findWithItemsById(orderId)
-                    .map(mapper::toResponse)
+                    .map(orderMapper::toResponse)
                     .orElseThrow(() -> e);
         }
     }
 
-    public PageResponse<OrderSummaryResponse> list(UUID userId, int page, int size) {
-        Page<Order> result = orderRepository.findByUserId(userId,
-                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt")));
+    public PageResponse<OrderSummaryResponse> listCustomerOrders(UUID userId, int page, int size) {
+        Page<Order> result = orderRepository.findByUserId(
+                userId,
+                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, Order::getCreatedAt))
+        );
         return new PageResponse<>(
-                result.map(mapper::toSummary).getContent(),
-                page, size, result.getTotalElements(), result.getTotalPages());
+                result.map(orderMapper::toSummary).getContent(),
+                page, size, result.getTotalElements(), result.getTotalPages()
+        );
     }
 
-    public OrderResponse get(UUID userId, UUID orderId) {
+    public OrderResponse getCustomerOrder(UUID userId, UUID orderId) {
+        log.debug("Fetching order {} for user: {}", orderId, userId);
         return orderRepository.findWithItemsById(orderId)
-                .filter(order -> order.getUserId().equals(userId))
-                .map(mapper::toResponse)
+                .filter(order -> userId.equals(order.getUserId()))
+                .map(orderMapper::toResponse)
                 .orElseThrow(() -> new OrderNotFoundException(orderId));
     }
 
@@ -128,10 +136,10 @@ public class OrderService {
      * изменения сохранит dirty checking, а @Version не даст двум параллельным
      * переходам перезаписать друг друга.
      */
-    public void transition(Order order, OrderStatus target) {
-        OrderStatus current = order.getStatus();
-        if (!current.canTransitionTo(target)) {
-            throw new InvalidOrderTransitionException(order.getId(), current, target);
+    public void transitionTo(Order order, OrderStatus target) {
+        OrderStatus currentStatus = order.getStatus();
+        if (!currentStatus.canTransitionTo(target)) {
+            throw new InvalidOrderTransitionException(order.getId(), currentStatus, target);
         }
 
         Instant now = Instant.now();
@@ -144,11 +152,14 @@ public class OrderService {
             }
         }
         order.setStatus(target);
-        outboxRecorder.record(order);
+        outboxRecorder.recordOrderEvent(order);
+        log.info("Order {} status changed: {} -> {}", order.getId(), currentStatus, target);
     }
 
     public void onPaymentSucceeded(UUID orderId) {
-        Order order = getOrThrow(orderId);
+        log.info("Processing successful payment for order {}", orderId);
+        Order order = findOrderOrThrow(orderId);
+
         if (PAID_OR_LATER.contains(order.getStatus())) {
             log.info("Order {} is already paid, ignoring duplicate payment event", orderId);
             return;
@@ -163,10 +174,13 @@ public class OrderService {
             throw e;
         }
         changeStatus(orderId, OrderStatus.PAID);
+        log.info("Payment confirmed and order {} marked as paid", orderId);
     }
 
     public void onPaymentFailed(UUID orderId) {
-        Order order = getOrThrow(orderId);
+        log.info("Processing failed payment for order {}", orderId);
+        Order order = findOrderOrThrow(orderId);
+
         if (order.getStatus() == OrderStatus.CANCELLED || order.getStatus() == OrderStatus.EXPIRED) {
             log.info("Order {} is already closed, ignoring payment failure event", orderId);
             return;
@@ -176,111 +190,127 @@ public class OrderService {
         }
         inventoryClient.release(orderId.toString());
         changeStatus(orderId, OrderStatus.CANCELLED);
+        log.info("Payment failed, inventory released and order {} cancelled", orderId);
     }
 
-    public OrderResponse cancel(UUID userId, UUID orderId) {
-        Order order = getOrThrow(orderId);
+    public OrderResponse cancelCustomerOrder(UUID userId, UUID orderId) {
+        log.info("Cancelling order {} for user: {}", orderId, userId);
+        Order order = findOrderOrThrow(orderId);
         if (!order.getUserId().equals(userId)) {
             throw new OrderNotFoundException(orderId);
         }
+
         if (order.getStatus() != OrderStatus.CANCELLED) {
             if (order.getStatus() != OrderStatus.AWAITING_PAYMENT) {
                 throw new InvalidOrderTransitionException(orderId, order.getStatus(), OrderStatus.CANCELLED);
             }
+
             inventoryClient.release(orderId.toString());
             changeStatus(orderId, OrderStatus.CANCELLED);
         }
-        return get(userId, orderId);
+        return getCustomerOrder(userId, orderId);
     }
 
     public OrderResponse requestReturn(UUID userId, UUID orderId) {
-        tx.executeWithoutResult(s -> {
-            Order order = getOrThrow(orderId);
-            if (!order.getUserId().equals(userId)) {
+        log.info("Requesting return for order {} by user: {}", orderId, userId);
+        transactionTemplate.executeWithoutResult(s -> {
+            Order order = findOrderOrThrow(orderId);
+            if (!userId.equals(order.getUserId())) {
                 throw new OrderNotFoundException(orderId);
             }
+
             if (order.getStatus() == OrderStatus.RETURN_REQUESTED) {
+                log.info("Return already requested for order {}, ignoring duplicate request", orderId);
                 return;
             }
             if (order.getStatus() == OrderStatus.SHIPPED
                     && order.getShippedAt().plus(Duration.ofDays(returnWindowDays)).isBefore(Instant.now())) {
                 throw new ReturnWindowExpiredException(returnWindowDays);
             }
-            transition(order, OrderStatus.RETURN_REQUESTED);
+            transitionTo(order, OrderStatus.RETURN_REQUESTED);
         });
-        return get(userId, orderId);
+        return getCustomerOrder(userId, orderId);
     }
 
-    public PageResponse<OrderSummaryResponse> listAll(OrderStatus status, int page, int size) {
-        PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+    public PageResponse<OrderSummaryResponse> listAllOrders(OrderStatus status, int page, int size) {
+        PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, Order::getCreatedAt));
         Page<Order> result = status == null
                 ? orderRepository.findAll(pageable)
                 : orderRepository.findByStatus(status, pageable);
         return new PageResponse<>(
-                result.map(mapper::toSummary).getContent(),
+                result.map(orderMapper::toSummary).getContent(),
                 page, size, result.getTotalElements(), result.getTotalPages()
         );
     }
 
-    public OrderResponse getForManager(UUID orderId) {
+    public OrderResponse getOrderForManager(UUID orderId) {
+        log.debug("Fetching order {} for manager", orderId);
         return orderRepository.findWithItemsById(orderId)
-                .map(mapper::toResponse)
+                .map(orderMapper::toResponse)
                 .orElseThrow(() -> new OrderNotFoundException(orderId));
     }
 
-    public OrderResponse ship(UUID orderId) {
+    public OrderResponse shipOrder(UUID orderId) {
+        log.info("Shipping order {}", orderId);
         changeStatus(orderId, OrderStatus.SHIPPED);
-        return getForManager(orderId);
+        return getOrderForManager(orderId);
     }
 
     public OrderResponse confirmReturn(UUID orderId) {
+        log.info("Confirming return for order {}", orderId);
         changeStatus(orderId, OrderStatus.RETURNED);
-        return getForManager(orderId);
+        return getOrderForManager(orderId);
     }
 
     public void onReservationExpired(UUID orderId) {
-        Optional<Order> found = orderRepository.findById(orderId);
-        if (found.isEmpty()) {
+        log.info("Processing reservation expiration for order {}", orderId);
+        Order order = orderRepository.findById(orderId).orElse(null);
+
+        if (order == null) {
             log.info("Reservation expired for unknown order {}, ignoring", orderId);
             return;
         }
-        OrderStatus status = found.get().getStatus();
-        if (status != OrderStatus.AWAITING_PAYMENT) {
-            log.info("Reservation expired for order {} in status {}, ignoring", orderId, status);
+        if (order.getStatus() != OrderStatus.AWAITING_PAYMENT) {
+            log.info("Reservation expired for order {} in status {}, ignoring", orderId, order.getStatus());
             return;
         }
         changeStatus(orderId, OrderStatus.EXPIRED);
         log.info("Order {} expired", orderId);
     }
 
-    private Order getOrThrow(UUID orderId) {
+    private Order findOrderOrThrow(UUID orderId) {
         return orderRepository.findById(orderId)
                 .orElseThrow(() -> new OrderNotFoundException(orderId));
     }
 
     private void changeStatus(UUID orderId, OrderStatus target) {
-        tx.executeWithoutResult(status -> transition(getOrThrow(orderId), target));
+        transactionTemplate.executeWithoutResult(status -> transitionTo(findOrderOrThrow(orderId), target));
     }
 
-    private UUID deterministicOrderId(UUID userId, String idempotencyKey) {
-        return UUID.nameUUIDFromBytes((userId + ":" + idempotencyKey).getBytes(StandardCharsets.UTF_8));
+    private UUID createDeterministicOrderId(UUID userId, String idempotencyKey) {
+        return userId == null || idempotencyKey == null
+                ? UUID.randomUUID()
+                : UUID.nameUUIDFromBytes((userId + ":" + idempotencyKey).getBytes(StandardCharsets.UTF_8));
     }
 
-    private Map<String, Integer> mergeBySku(List<OrderItemRequest> items) {
-        Map<String, Integer> merged = new TreeMap<>();
-        for (OrderItemRequest item : items) {
-            merged.merge(item.sku(), item.quantity(), Integer::sum);
-        }
-        return merged;
+    private Map<String, Integer> aggregateQuantitiesBySku(List<OrderItemRequest> items) {
+        return items.stream()
+                .collect(Collectors.toMap(
+                        OrderItemRequest::sku,
+                        OrderItemRequest::quantity,
+                        Integer::sum,
+                        TreeMap::new
+                ));
     }
 
-    private Map<String, VariantInfo> loadAvailableVariants(Set<String> skus) {
-        Map<String, VariantInfo> bySku = productClient.getVariants(skus).stream()
+    private Map<String, VariantInfo> fetchAvailableVariants(Set<String> skus) {
+        log.debug("Fetching product variants for {} SKUs", skus.size());
+        Map<String, VariantInfo> stockItemsBySku = productClient.getVariantsBySkus(skus).stream()
                 .collect(Collectors.toMap(VariantInfo::sku, Function.identity()));
 
         List<ApiProblem.FieldError> problems = new ArrayList<>();
         for (String sku : skus) {
-            VariantInfo variant = bySku.get(sku);
+            VariantInfo variant = stockItemsBySku.get(sku);
             if (variant == null) {
                 problems.add(new ApiProblem.FieldError(sku, "not found"));
             } else if (!variant.active()) {
@@ -290,29 +320,32 @@ public class OrderService {
         if (!problems.isEmpty()) {
             throw new OrderItemsUnavailableException(problems);
         }
-        return bySku;
+        return stockItemsBySku;
     }
 
-    private ReservationResponse reserve(UUID orderId, Map<String, Integer> requested) {
+    private ReservationResponse reserveItems(UUID orderId, Map<String, Integer> requested) {
+        log.info("Requesting inventory reservation for order {} with {} SKUs", orderId, requested.size());
         List<ReservationItem> items = requested.entrySet().stream()
-                .map(e -> new ReservationItem(e.getKey(), e.getValue()))
+                .map(entry -> new ReservationItem(entry.getKey(), entry.getValue()))
                 .toList();
 
         ReservationResponse reservation = inventoryClient.reserve(new ReserveRequest(orderId.toString(), items));
-
         switch (reservation.status()) {
             case RESERVED -> {
             }
             case RELEASED -> throw new ReservationReleasedException(
-                    "The reservation for this Idempotency-Key has expired, retry with a new key");
+                    "The reservation for this Idempotency-Key has expired, retry with a new key"
+            );
             case COMMITTED -> throw new ReservationAlreadyCommittedException(
-                    "The reservation for this Idempotency-Key is already committed, retry with a new key");
+                    "The reservation for this Idempotency-Key is already committed, retry with a new key"
+            );
         }
         return reservation;
     }
 
     private Order buildOrder(UUID orderId, UUID userId, DeliveryRequest delivery,
-                             Map<String, Integer> requested, Map<String, VariantInfo> variants,
+                             Map<String, Integer> requested,
+                             Map<String, VariantInfo> variants,
                              Instant expiresAt) {
         Order order = Order.builder()
                 .id(orderId)
@@ -320,13 +353,15 @@ public class OrderService {
                 .status(OrderStatus.AWAITING_PAYMENT)
                 .expiresAt(expiresAt)
                 .build();
-        mapper.applyDelivery(delivery, order);
+        orderMapper.applyDelivery(delivery, order);
 
         BigDecimal total = BigDecimal.ZERO;
         for (Map.Entry<String, Integer> entry : requested.entrySet()) {
-            OrderItem item = mapper.toItem(variants.get(entry.getKey()), entry.getValue());
+            OrderItem item = orderMapper.toItem(variants.get(entry.getKey()), entry.getValue());
             order.addItem(item);
-            total = total.add(item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())));
+
+            total = total.add(item.getUnitPrice()
+                    .multiply(BigDecimal.valueOf(item.getQuantity())));
         }
         order.setTotalAmount(total.setScale(2, RoundingMode.HALF_UP));
         return order;

@@ -9,5 +9,6 @@ public record VariantInfo(
         int volumeMl,
         BigDecimal price,
         boolean active,
-        boolean inStock) {
+        boolean inStock
+) {
 }

@@ -8,6 +8,7 @@ import com.sndbx.order.entity.outbox.OutboxEvent;
 import com.sndbx.order.entity.outbox.OutboxStatus;
 import com.sndbx.order.repository.OutboxRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,7 +18,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class OutboxRecorder {
@@ -26,7 +27,7 @@ public class OutboxRecorder {
     private final ObjectMapper objectMapper;
 
     @Transactional(propagation = Propagation.MANDATORY)
-    public void record(Order order) {
+    public void recordOrderEvent(Order order) {
         OrderOutboxType type = switch (order.getStatus()) {
             case AWAITING_PAYMENT -> OrderOutboxType.ORDER_CREATED;
             case PAID -> OrderOutboxType.ORDER_PAID;
@@ -49,7 +50,8 @@ public class OutboxRecorder {
                 order.getUserId().toString(),
                 order.getStatus(),
                 order.getTotalAmount(),
-                items);
+                items
+        );
 
         repository.save(OutboxEvent.builder()
                 .eventId(event.eventId())
@@ -59,5 +61,6 @@ public class OutboxRecorder {
                 .status(OutboxStatus.PENDING)
                 .createdAt(event.occurredAt())
                 .build());
+        log.info("Queued {} event for order: {}", type, order.getId());
     }
 }

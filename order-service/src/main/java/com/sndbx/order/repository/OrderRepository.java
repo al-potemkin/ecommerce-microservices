@@ -13,7 +13,7 @@ import java.util.UUID;
 public interface OrderRepository extends JpaRepository<Order, UUID> {
 
     @EntityGraph(attributePaths = "items")
-    Optional<Order> findWithItemsById(UUID id);
+    Optional<Order> findWithItemsById(UUID orderId);
 
     Page<Order> findByUserId(UUID userId, Pageable pageable);
 

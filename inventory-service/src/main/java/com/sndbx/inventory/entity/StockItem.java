@@ -52,11 +52,6 @@ public class StockItem {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    public StockItem(String sku, String productId) {
-        this.sku = sku;
-        this.productId = productId;
-    }
-
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

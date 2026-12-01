@@ -1,7 +1,9 @@
 package com.sndbx.order.config.client;
 
+import com.sndbx.order.exception.client.DefaultUpstreamErrorMapper;
+import com.sndbx.order.exception.client.UpstreamErrorMapper;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.security.oauth2.client.web.client.OAuth2ClientHttpRequestInterceptor;
 import org.springframework.stereotype.Component;
@@ -17,36 +19,28 @@ import java.time.Duration;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class ServiceClientFactory {
 
     private final RestClient.Builder baseBuilder;
     private final OAuth2ClientHttpRequestInterceptor authInterceptor;
 
-    public ServiceClientFactory(RestClient.Builder baseBuilder,
-                                OAuth2ClientHttpRequestInterceptor authInterceptor) {
-        this.baseBuilder = baseBuilder;
-        this.authInterceptor = authInterceptor;
-    }
-
     public <T> T create(Class<T> api, String dependency, String serviceUrl,
-                        Duration connectTimeout,
-                        Duration readTimeout) {
+                        Duration connectTimeout, Duration readTimeout) {
         return create(api, dependency, serviceUrl, connectTimeout, readTimeout,
                 new DefaultUpstreamErrorMapper());
     }
 
     public <T> T create(Class<T> api, String dependency, String serviceUrl,
-                        Duration connectTimeout,
-                        Duration readTimeout,
+                        Duration connectTimeout, Duration readTimeout,
                         UpstreamErrorMapper errorMapper) {
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder()
                         .version(HttpClient.Version.HTTP_1_1)
                         .connectTimeout(connectTimeout)
-                        .build());
+                        .build()
+        );
         requestFactory.setReadTimeout(readTimeout);
-
-        HttpClientSettings.defaults();
 
         RestClient restClient = baseBuilder.clone()
                 .baseUrl(serviceUrl)

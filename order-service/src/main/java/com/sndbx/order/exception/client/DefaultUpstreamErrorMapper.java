@@ -1,4 +1,4 @@
-package com.sndbx.order.config.client;
+package com.sndbx.order.exception.client;
 
 import com.sndbx.order.exception.DependencyUnavailableException;
 import com.sndbx.order.exception.UpstreamErrorException;

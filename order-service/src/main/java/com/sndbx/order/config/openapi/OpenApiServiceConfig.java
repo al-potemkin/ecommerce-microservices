@@ -13,13 +13,15 @@ public class OpenApiServiceConfig {
     @Bean
     public OpenApiCustomizer pathParameters() {
         return openApi -> openApi.getComponents()
-                .addParameters("OrderId", new Parameter()
-                        .name("id")
-                        .in("path")
-                        .required(true)
-                        .description("Order ID")
-                        .schema(new UUIDSchema())
-                        .example("3fa85f64-5717-4562-b3fc-2c963f66afa6"));
+                .addParameters("OrderId",
+                        new Parameter()
+                                .name("id")
+                                .in("path")
+                                .required(true)
+                                .description("Order ID")
+                                .schema(new UUIDSchema())
+                                .example("3fa85f64-5717-4562-b3fc-2c963f66afa6")
+                );
     }
 
     @Bean

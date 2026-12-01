@@ -21,17 +21,17 @@ public class OrderManagerController implements OrderManagerApi {
 
     @Override
     public PageResponse<OrderSummaryResponse> list(OrderStatus status, int page, int size) {
-        return orderService.listAll(status, page, size);
+        return orderService.listAllOrders(status, page, size);
     }
 
     @Override
     public OrderResponse get(UUID id) {
-        return orderService.getForManager(id);
+        return orderService.getOrderForManager(id);
     }
 
     @Override
     public OrderResponse ship(UUID id) {
-        return orderService.ship(id);
+        return orderService.shipOrder(id);
     }
 
     @Override
