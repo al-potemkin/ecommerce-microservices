@@ -25,8 +25,8 @@ app:
   openapi:
     title: Inventory Service API
     add-forbidden: true
-    token-url: ${KC_PUBLIC_URL:http://localhost:8180}/realms/ecommerce/protocol/openid-connect/token
-    auth-url: ${KC_PUBLIC_URL:http://localhost:8180}/realms/ecommerce/protocol/openid-connect/auth
+    token-url: ${KC_PUBLIC_URL:http://localhost:8180}/realms/${KC_REALM:-ecommerce}/protocol/openid-connect/token
+    auth-url: ${KC_PUBLIC_URL:http://localhost:8180}/realms/${KC_REALM:-ecommerce}/protocol/openid-connect/auth
 
   reservation:
     ttl-minutes: 1

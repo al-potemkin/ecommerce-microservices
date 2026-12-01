@@ -1,13 +1,13 @@
 spring:
   kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092,localhost:29093,localhost:29094}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     producer:
       properties:
-        "[schema.registry.url]": ${SCHEMA_REGISTRY_URL:http://localhost:8087}
+        "[schema.registry.url]": ${SCHEMA_REGISTRY_URL:http://localhost:8081}
         "[auto.register.schemas]": true    # схемы регистрируются автоматически только в dev
     consumer:
       properties:
-        "[schema.registry.url]": ${SCHEMA_REGISTRY_URL:http://localhost:8087}
+        "[schema.registry.url]": ${SCHEMA_REGISTRY_URL:http://localhost:8081}
 
 management:
   tracing:
@@ -28,8 +28,8 @@ springdoc:
 
 app:
   openapi:
-    token-url: ${KEYCLOAK_PUBLIC_URL:http://localhost:8180}/realms/ecommerce/protocol/openid-connect/token
-    auth-url: ${KEYCLOAK_PUBLIC_URL:http://localhost:8180}/realms/ecommerce/protocol/openid-connect/auth
+    token-url: ${KC_PUBLIC_URL:http://localhost:8180}/realms/${KC_REALM:-ecommerce}/protocol/openid-connect/token
+    auth-url: ${KC_PUBLIC_URL:http://localhost:8180}/realms/${KC_REALM:-ecommerce}/protocol/openid-connect/auth
   clients:
     product-service:
       base-url: ${PRODUCT_SERVICE_URL:http://localhost:8080}

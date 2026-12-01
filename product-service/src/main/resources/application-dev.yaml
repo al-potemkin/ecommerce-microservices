@@ -1,3 +1,29 @@
+spring:
+  data:
+    mongodb:
+      auto-index-creation: true
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      properties:
+        "[schema.registry.url]": ${SCHEMA_REGISTRY_URL:http://localhost:8081}
+        "[auto.register.schemas]": true
+    consumer:
+      properties:
+        "[schema.registry.url]": ${SCHEMA_REGISTRY_URL:http://localhost:8081}
+
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+  endpoint:
+    health:
+      show-details: always
+
 springdoc:
   api-docs:
     enabled: true
@@ -9,12 +35,7 @@ springdoc:
 
 app:
   openapi:
-    token-url: ${KEYCLOAK_PUBLIC_URL:http://localhost:8180}/realms/ecommerce/protocol/openid-connect/token
-    auth-url: ${KEYCLOAK_PUBLIC_URL:http://localhost:8180}/realms/ecommerce/protocol/openid-connect/auth
     title: Product Service API
     add-forbidden: true
-
-management:
-  endpoint:
-    health:
-      show-details: always
+    token-url: ${KC_PUBLIC_URL:http://localhost:8180}/realms/${KC_REALM:-ecommerce}/protocol/openid-connect/token
+    auth-url: ${KC_PUBLIC_URL:http://localhost:8180}/realms/${KC_REALM:-ecommerce}/protocol/openid-connect/auth

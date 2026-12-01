@@ -1,17 +1,25 @@
 spring:
   application:
     name: product-service
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+  # --- MongoDB ----------------------------------------------------------------
   mongodb:
-    uri: mongodb://${PRODUCT_DB_USER}:${PRODUCT_DB_PASSWORD}@${MONGODB_HOST:localhost}:${MONGODB_PORT:27017}/${PRODUCT_DB_NAME}
+    uri: mongodb://${PRODUCT_DB_USER}:${PRODUCT_DB_PASSWORD}@${MONGODB_HOST}:${MONGODB_PORT}/${PRODUCT_DB_NAME}
+
   data:
     mongodb:
-      auto-index-creation: true
+      auto-index-creation: false
+    # --- Redis (cache) --------------------------------------------------------
     redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
       password: ${REDIS_PASSWORD}
       timeout: 500ms
       connect-timeout: 500ms
+
+  # --- Security ---------------------------------------------------------------
   security:
     oauth2:
       resourceserver:
@@ -19,6 +27,7 @@ spring:
           issuer-uri: ${JWT_ISSUER_URI}
           jwk-set-uri: ${JWT_JWK_SET_URI}
 
+  # --- Kafka ------------------------------------------------------------------
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
     producer:
@@ -27,7 +36,7 @@ spring:
       properties:
         "[max.block.ms]": 5000
         "[schema.registry.url]": ${SCHEMA_REGISTRY_URL}
-        "[auto.register.schemas]": true
+        "[auto.register.schemas]": false
         "[avro.remove.java.properties]": true
     consumer:
       group-id: product-service
@@ -39,21 +48,11 @@ spring:
         "[schema.registry.url]": ${SCHEMA_REGISTRY_URL}
         "[specific.avro.reader]": true
 
+server:
+  shutdown: graceful
+
+# --- Actuator / Observability -------------------------------------------------
 management:
-  otlp:
-    metrics:
-      export:
-        enabled: false
-  tracing:
-    sampling:
-      probability: 1.0
-    export:
-      otlp:
-        enabled: true
-  logging:
-    export:
-      otlp:
-        enabled: true
   endpoints:
     web:
       exposure:
@@ -65,13 +64,29 @@ management:
       group:
         readiness:
           include: readinessState,mongo
+  tracing:
+    sampling:
+      probability: 0.1
+    export:
+      otlp:
+        enabled: true
+  logging:
+    export:
+      otlp:
+        enabled: true
+  otlp:
+    metrics:
+      export:
+        enabled: false
 
+# --- Swagger / OpenAPI (по умолчанию выключен, включается в dev) --------------
 springdoc:
   api-docs:
     enabled: false
   swagger-ui:
     enabled: false
 
+# --- Application-specific -----------------------------------------------------
 app:
   kafka:
     topics:
@@ -81,5 +96,6 @@ app:
       initial-interval-ms: 1000
       multiplier: 2.0
       max-interval-ms: 10000
+
   outbox:
     poll-delay-ms: 1000
