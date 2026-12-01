@@ -8,6 +8,7 @@ import com.sndbx.product.model.outbox.OutboxStatus;
 import com.sndbx.product.model.outbox.ProductEventType;
 import com.sndbx.product.repository.OutboxRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +18,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class OutboxRecorder {
@@ -25,7 +27,7 @@ public class OutboxRecorder {
     private final ObjectMapper objectMapper;
 
     @Transactional(propagation = Propagation.MANDATORY)
-    public void record(ProductEventType type, Product product, List<Variant> variants) {
+    public void recordProductEvent(ProductEventType type, Product product, List<Variant> variants) {
         ProductEventPayload event = new ProductEventPayload(
                 UUID.randomUUID().toString(),
                 type,
@@ -45,5 +47,6 @@ public class OutboxRecorder {
                 .status(OutboxStatus.PENDING)
                 .createdAt(event.occurredAt())
                 .build());
+        log.info("Queued {} event {} for product {} with {} variants", type, event.eventId(), product.getId(), variants.size());
     }
 }

@@ -141,6 +141,7 @@ services:
       <<: *jwt-env
       SPRING_PROFILES_ACTIVE: prod
       USER_DB_HOST: user-db
+      USER_DB_PORT: 5432
       USER_DB_NAME: ${USER_DB_NAME}
       USER_DB_USER: ${USER_DB_USER}
       USER_DB_PASSWORD: ${USER_DB_PASSWORD}
@@ -171,6 +172,7 @@ services:
       <<: [ *jwt-env, *kafka-client-env ]
       SPRING_PROFILES_ACTIVE: prod
       ORDER_DB_HOST: order-db
+      ORDER_DB_PORT: 5432
       ORDER_DB_NAME: ${ORDER_DB_NAME}
       ORDER_DB_USER: ${ORDER_DB_USER}
       ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD}

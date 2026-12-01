@@ -20,6 +20,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,6 +29,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
 
 @Tag(name = "Products", description = "Perfume catalog. Read access is public; modifications are restricted to PRODUCT_MANAGER.")
 public interface ProductApi {
@@ -79,8 +81,9 @@ public interface ProductApi {
             @ApiResponse(responseCode = "204", description = "Product successfully deactivated"),
             @ApiResponse(responseCode = "404", description = "Product not found", content = @Content)
     })
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     @DeleteMapping("/{productId}")
-    ResponseEntity<Void> deactivate(@Parameter(ref = "#/components/parameters/ProductId") @PathVariable String productId);
+    void deactivate(@Parameter(ref = "#/components/parameters/ProductId") @PathVariable String productId);
 
 
     @Operation(
@@ -119,9 +122,9 @@ public interface ProductApi {
             @ApiResponse(responseCode = "404", description = "Product or variant not found", content = @Content)
     })
     @PatchMapping("/{productId}/variants/{sku}")
-    ProductResponse updateVariant(@Parameter(ref = "#/components/parameters/ProductId") @PathVariable String productId,
-                                  @Parameter(ref = "#/components/parameters/VariantSku") @PathVariable String sku,
-                                  @Valid @RequestBody UpdateVariantRequest request);
+    ProductResponse updateProductVariant(@Parameter(ref = "#/components/parameters/ProductId") @PathVariable String productId,
+                                         @Parameter(ref = "#/components/parameters/VariantSku") @PathVariable String sku,
+                                         @Valid @RequestBody UpdateVariantRequest request);
 
 
     @PublicEndpoint
@@ -142,5 +145,5 @@ public interface ProductApi {
     )
     @ApiResponse(responseCode = "200", description = "Catalog filter options with product counts successfully retrieved.", content = @Content(schema = @Schema(implementation = CatalogFacetsResponse.class)))
     @GetMapping("/filters")
-    CatalogFacetsResponse getFilters(@ParameterObject @Valid CatalogFilter filter);
+    CatalogFacetsResponse getCatalogFilters(@ParameterObject @Valid CatalogFilter filter);
 }

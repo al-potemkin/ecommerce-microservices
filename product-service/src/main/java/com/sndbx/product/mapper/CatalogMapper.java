@@ -24,6 +24,9 @@ public interface CatalogMapper {
 
     @Named("volumesOf")
     default List<Integer> volumesOf(List<Variant> variants) {
-        return variants.stream().map(Variant::volumeMl).sorted().toList();
+        return variants.stream()
+                .map(Variant::volumeMl)
+                .sorted()
+                .toList();
     }
 }

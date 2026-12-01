@@ -23,63 +23,65 @@ public class CatalogQueryRepository {
     private final MongoTemplate mongoTemplate;
 
     public Page<CatalogItemView> search(CatalogFilter filter, boolean includeInactive) {
-        MongoCollection<Document> products = mongoTemplate.getCollection(mongoTemplate.getCollectionName(Product.class));
+        String collectionName = mongoTemplate.getCollectionName(Product.class);
+        MongoCollection<Document> productCollection = mongoTemplate.getCollection(collectionName);
+
         PageRequest pageRequest = PageRequest.of(filter.page(), filter.size());
 
         Document match = CatalogQueries.productMatch(filter, null, includeInactive);
-        long total = products.countDocuments(match);
+        long total = productCollection.countDocuments(match);
         if (total == 0) {
             return Page.empty(pageRequest);
         }
 
-        List<CatalogItemView> items = products.aggregate(pipeline(filter, match, includeInactive))
-                .into(new ArrayList<>())
+        List<CatalogItemView> items = productCollection.aggregate(pipeline(filter, match, includeInactive)).into(new ArrayList<>())
                 .stream()
-                .map(doc -> mongoTemplate.getConverter().read(CatalogItemView.class, doc))
+                .map(document -> mongoTemplate.getConverter().read(CatalogItemView.class, document))
                 .toList();
-
         return new PageImpl<>(items, pageRequest, total);
     }
 
     private List<Document> pipeline(CatalogFilter filter, Document match, boolean includeInactive) {
-        boolean sortByPrice = filter.sort() == CatalogSort.PRICE_ASC
-                || filter.sort() == CatalogSort.PRICE_DESC;
-        boolean computeBeforePaging = sortByPrice || !filter.onlyInStock();
+        boolean computeBeforePaging = filter.sort() == CatalogSort.PRICE_ASC
+                || filter.sort() == CatalogSort.PRICE_DESC
+                || !filter.onlyInStock();
 
         List<Document> page = List.of(
                 sortStage(filter, includeInactive),
                 new Document("$skip", (long) filter.page() * filter.size()),
-                new Document("$limit", filter.size()));
-
-        List<Document> computeVariants = List.of(
-                new Document("$addFields",
-                        new Document("matchedVariants", CatalogQueries.matchedVariants(filter, includeInactive))),
-                new Document("$addFields",
-                        new Document("minPrice", new Document("$min", "$matchedVariants.price"))
-                                .append("inStock", new Document("$in", List.of(true, "$matchedVariants.inStock")))
-                ));
+                new Document("$limit", filter.size())
+        );
 
         List<Document> stages = new ArrayList<>();
         stages.add(new Document("$match", match));
+
         if (computeBeforePaging) {
-            stages.addAll(computeVariants);
+            stages.addAll(computeVariants(filter, includeInactive));
             stages.addAll(page);
         } else {
             stages.addAll(page);
-            stages.addAll(computeVariants);
+            stages.addAll(computeVariants(filter, includeInactive));
         }
 
-        Document projection = new Document("name", 1)
+        stages.add(new Document("$project", new Document("name", 1)
                 .append("brand", 1)
                 .append("gender", 1)
                 .append("mainImage", 1)
                 .append("active", 1)
                 .append("matchedVariants", 1)
                 .append("minPrice", 1)
-                .append("inStock", 1);
-
-        stages.add(new Document("$project", projection));
+                .append("inStock", 1)));
         return stages;
+    }
+
+    private List<Document> computeVariants(CatalogFilter filter, boolean includeInactive) {
+        return List.of(
+                new Document("$addFields",
+                        new Document("matchedVariants", CatalogQueries.matchedVariants(filter, includeInactive))),
+                new Document("$addFields",
+                        new Document("minPrice", new Document("$min", "$matchedVariants.price"))
+                                .append("inStock", new Document("$in", List.of(true, "$matchedVariants.inStock"))))
+        );
     }
 
     private Document sortStage(CatalogFilter filter, boolean includeInactive) {
@@ -90,14 +92,13 @@ public class CatalogQueryRepository {
         if (!filter.onlyInStock()) {
             order.append("inStock", -1);
         }
-        Document selected = switch (filter.sort()) {
-            case NEWEST -> new Document("createdAt", -1);
-            case PRICE_ASC -> new Document("minPrice", 1);
-            case PRICE_DESC -> new Document("minPrice", -1);
-            case NAME -> new Document("name", 1);
-        };
-        order.putAll(selected);
-        order.append("_id", 1);
-        return new Document("$sort", order);
+
+        switch (filter.sort()) {
+            case NEWEST -> order.append("createdAt", -1);
+            case PRICE_ASC -> order.append("minPrice", 1);
+            case PRICE_DESC -> order.append("minPrice", -1);
+            case NAME -> order.append("name", 1);
+        }
+        return new Document("$sort", order.append("_id", 1));
     }
 }

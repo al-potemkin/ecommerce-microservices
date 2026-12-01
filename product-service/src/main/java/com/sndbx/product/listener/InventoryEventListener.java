@@ -1,6 +1,7 @@
-package com.sndbx.product.service;
+package com.sndbx.product.listener;
 
 import com.sndbx.inventory.events.InventoryEvent;
+import com.sndbx.product.service.ProductService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -14,7 +15,7 @@ public class InventoryEventListener {
     private final ProductService productService;
 
     @KafkaListener(topics = "${app.kafka.topics.inventory-events}")
-    public void onEvent(InventoryEvent event) {
+    public void onInventoryEvent(InventoryEvent event) {
         log.info("Inventory event {} type={} sku={}", event.getEventId(), event.getType(), event.getSku());
 
         switch (event.getType()) {

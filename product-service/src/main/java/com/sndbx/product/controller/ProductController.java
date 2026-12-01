@@ -48,9 +48,8 @@ public class ProductController implements ProductApi {
     }
 
     @Override
-    public ResponseEntity<Void> deactivate(String productId) {
+    public void deactivate(String productId) {
         productService.deactivate(productId);
-        return ResponseEntity.noContent().build();
     }
 
     @Override
@@ -67,8 +66,8 @@ public class ProductController implements ProductApi {
     }
 
     @Override
-    public ProductResponse updateVariant(String productId, String sku, UpdateVariantRequest request) {
-        return productService.updateVariant(productId, sku, request);
+    public ProductResponse updateProductVariant(String productId, String sku, UpdateVariantRequest request) {
+        return productService.updateProductVariant(productId, sku, request);
     }
 
     @Override
@@ -78,7 +77,7 @@ public class ProductController implements ProductApi {
     }
 
     @Override
-    public CatalogFacetsResponse getFilters(CatalogFilter filter) {
+    public CatalogFacetsResponse getCatalogFilters(CatalogFilter filter) {
         return catalogService.fetchCatalogFilters(filter);
     }
 }

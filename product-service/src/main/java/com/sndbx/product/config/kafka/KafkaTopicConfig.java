@@ -1,4 +1,4 @@
-package com.sndbx.product.config;
+package com.sndbx.product.config.kafka;
 
 import org.apache.kafka.clients.admin.NewTopic;
 import org.springframework.context.annotation.Bean;

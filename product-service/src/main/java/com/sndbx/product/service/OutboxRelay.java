@@ -1,6 +1,6 @@
 package com.sndbx.product.service;
 
-import com.sndbx.product.config.KafkaTopicConfig;
+import com.sndbx.product.config.kafka.KafkaTopicConfig;
 import com.sndbx.product.dto.payload.ProductEventPayload;
 import com.sndbx.product.events.ProductEvent;
 import com.sndbx.product.mapper.ProductEventAvroMapper;
@@ -25,9 +25,9 @@ public class OutboxRelay {
 
     private static final long SEND_TIMEOUT_SECONDS = 10;
 
-    private final OutboxRepository repository;
     private final KafkaTemplate<String, ProductEvent> kafkaTemplate;
     private final ProductEventAvroMapper avroMapper;
+    private final OutboxRepository repository;
     private final ObjectMapper objectMapper;
 
     @Scheduled(fixedDelayString = "${app.outbox.poll-delay-ms:1000}")
@@ -41,20 +41,21 @@ public class OutboxRelay {
     }
 
     private boolean send(OutboxEvent event) {
+        repository.incrementAttempts(event.getId());
+
         try {
             ProductEvent message = avroMapper.toAvro(objectMapper.readValue(event.getPayload(), ProductEventPayload.class));
             kafkaTemplate.send(KafkaTopicConfig.PRODUCT_EVENTS, event.getAggregateId(), message)
                     .get(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+
+            repository.markSent(event.getId(), Instant.now());
+            return true;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return false;
         } catch (Exception e) {
-            log.warn("Outbox event {} ({}) was not sent, will retry: {}",
-                    event.getEventId(), event.getType(), e.toString());
-            repository.incrementAttempts(event.getId());
+            log.warn("Outbox event {} ({}) was not sent, will retry: {}", event.getEventId(), event.getType(), e.toString());
             return false;
         }
-        repository.markSent(event.getId(), Instant.now());
-        return true;
     }
 }

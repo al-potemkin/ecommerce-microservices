@@ -13,12 +13,13 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 
 import java.util.List;
 import java.util.Set;
@@ -42,7 +43,8 @@ public interface VariantApi {
             @ApiResponse(responseCode = "204", description = "Variant stock status successfully updated"),
             @ApiResponse(responseCode = "404", description = "Product not found", content = @Content)
     })
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     @PutMapping("/{sku}/stock")
-    ResponseEntity<Void> setStock(@Parameter(ref = "#/components/parameters/VariantSku") @PathVariable String sku,
-                                  @Valid @RequestBody StockStatusRequest request);
+    void setStock(@Parameter(ref = "#/components/parameters/VariantSku") @PathVariable String sku,
+                  @Valid @RequestBody StockStatusRequest request);
 }

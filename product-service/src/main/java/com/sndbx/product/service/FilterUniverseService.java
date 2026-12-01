@@ -14,7 +14,7 @@ public class FilterUniverseService {
     private final CatalogFacetRepository repository;
 
     @Cacheable(cacheNames = CacheConfig.FILTER_UNIVERSE, key = "'all'")
-    public FilterUniverse get() {
+    public FilterUniverse loadAvailableFilters() {
         return repository.loadUniverse();
     }
 }

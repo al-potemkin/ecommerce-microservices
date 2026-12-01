@@ -12,8 +12,8 @@ public record ProductEventPayload(
         String productId,
         String name,
         boolean productActive,
-        List<VariantSnapshot> variants) {
-
+        List<VariantSnapshot> variants
+) {
     public record VariantSnapshot(String sku, int volumeMl, boolean active) {
     }
 }

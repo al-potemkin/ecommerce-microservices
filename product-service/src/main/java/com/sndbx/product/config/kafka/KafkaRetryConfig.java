@@ -1,4 +1,4 @@
-package com.sndbx.product.config;
+package com.sndbx.product.config.kafka;
 
 import com.sndbx.common.kafka.KafkaNotRetryableExceptions;
 import com.sndbx.product.exception.VariantNotFoundException;

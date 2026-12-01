@@ -16,6 +16,8 @@ import com.sndbx.product.model.Variant;
 import com.sndbx.product.model.outbox.ProductEventType;
 import com.sndbx.product.repository.ProductRepository;
 import com.sndbx.product.utility.VariantValidator;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
@@ -25,7 +27,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
+@Slf4j
 @Service
+@RequiredArgsConstructor
 public class ProductService {
 
     private final ProductCardService productCardService;
@@ -34,27 +38,21 @@ public class ProductService {
     private final OutboxRecorder outbox;
     private final ProductMapper mapper;
 
-    public ProductService(ProductCardService productCardService, VariantValidator variantValidator, ProductRepository repository, OutboxRecorder outbox, ProductMapper mapper) {
-        this.productCardService = productCardService;
-        this.variantValidator = variantValidator;
-        this.repository = repository;
-        this.outbox = outbox;
-        this.mapper = mapper;
-    }
-
     @Transactional
     public ProductResponse create(CreateProductRequest request) {
+        log.info("Creating product '{}' with {} variants", request.name(), request.variants().size());
         Product product = mapper.toEntity(request);
         variantValidator.checkNewProduct(product.getVariants());
+
         Product saved = repository.save(product);
-        outbox.record(ProductEventType.PRODUCT_CREATED, saved, saved.getVariants());
+        outbox.recordProductEvent(ProductEventType.PRODUCT_CREATED, saved, saved.getVariants());
         return mapper.toResponse(saved);
     }
 
-    public ProductResponse getProductById(String id, boolean manager) {
+    public ProductResponse getProductById(String productId, boolean manager) {
         return manager
-                ? mapper.toResponse(load(id))
-                : productCardService.publicCard(id);
+                ? mapper.toResponse(findProductOrThrow(productId))
+                : productCardService.publicCard(productId);
     }
 
     @Caching(evict = {
@@ -62,7 +60,8 @@ public class ProductService {
             @CacheEvict(cacheNames = CacheConfig.FILTER_UNIVERSE, allEntries = true)
     })
     public ProductResponse update(String id, UpdateProductRequest request) {
-        Product product = load(id);
+        log.info("Updating product {}", id);
+        Product product = findProductOrThrow(id);
         mapper.updateGeneral(request, product);
         return mapper.toResponse(repository.save(product));
     }
@@ -73,11 +72,12 @@ public class ProductService {
             @CacheEvict(cacheNames = CacheConfig.FILTER_UNIVERSE, allEntries = true)
     })
     public void deactivate(String id) {
-        Product product = load(id);
+        log.info("Deactivating product {}", id);
+        Product product = findProductOrThrow(id);
         if (product.isActive()) {
             product.setActive(false);
             product = repository.save(product);
-            outbox.record(ProductEventType.PRODUCT_DEACTIVATED, product, product.getVariants());
+            outbox.recordProductEvent(ProductEventType.PRODUCT_DEACTIVATED, product, product.getVariants());
         }
     }
 
@@ -87,14 +87,16 @@ public class ProductService {
             @CacheEvict(cacheNames = CacheConfig.FILTER_UNIVERSE, allEntries = true)
     })
     public ProductResponse activate(String id) {
-        Product product = load(id);
+        log.info("Activating product {}", id);
+        Product product = findProductOrThrow(id);
         if (!hasActiveVariant(product.getVariants())) {
             throw new NoActiveVariantsException(id);
         }
+
         if (!product.isActive()) {
             product.setActive(true);
             product = repository.save(product);
-            outbox.record(ProductEventType.PRODUCT_ACTIVATED, product, product.getVariants());
+            outbox.recordProductEvent(ProductEventType.PRODUCT_ACTIVATED, product, product.getVariants());
         }
         return mapper.toResponse(product);
     }
@@ -105,15 +107,17 @@ public class ProductService {
             @CacheEvict(cacheNames = CacheConfig.FILTER_UNIVERSE, allEntries = true)
     })
     public ProductResponse addVariantToProduct(String id, VariantRequest request) {
-        Product product = load(id);
+        log.info("Adding variant with SKU {} to product {}", request.sku(), id);
+        Product product = findProductOrThrow(id);
         Variant variant = mapper.toVariant(request);
         variantValidator.checkNewVariant(product, variant);
 
-        List<Variant> all = new ArrayList<>(product.getVariants());
-        all.add(variant);
-        product.setVariants(all);
+        List<Variant> allVariants = new ArrayList<>(product.getVariants());
+        allVariants.add(variant);
+        product.setVariants(allVariants);
+
         Product saved = repository.save(product);
-        outbox.record(ProductEventType.VARIANT_ADDED, saved, List.of(variant));
+        outbox.recordProductEvent(ProductEventType.VARIANT_ADDED, saved, List.of(variant));
         return mapper.toResponse(saved);
     }
 
@@ -122,19 +126,21 @@ public class ProductService {
             @CacheEvict(cacheNames = CacheConfig.PRODUCT_CARD, key = "#id"),
             @CacheEvict(cacheNames = CacheConfig.FILTER_UNIVERSE, allEntries = true)
     })
-    public ProductResponse updateVariant(String id, String sku, UpdateVariantRequest request) {
+    public ProductResponse updateProductVariant(String id, String sku, UpdateVariantRequest request) {
+        log.info("Updating variant with SKU {} for product {}", sku, id);
         if (request.price() == null && request.active() == null) {
             throw new EmptyUpdateException();
         }
-        Product product = load(id);
+        Product product = findProductOrThrow(id);
 
         List<Variant> variants = new ArrayList<>(product.getVariants());
-        int index = indexOfSku(variants, sku);
+        int index = findVariantIndexBySku(variants, sku);
         if (index < 0) {
             throw new VariantNotFoundException(id, sku);
         }
+
         Variant before = variants.get(index);
-        Variant after = changed(before, request);
+        Variant after = applyVariantUpdates(before, request);
         variants.set(index, after);
         product.setVariants(variants);
 
@@ -145,22 +151,25 @@ public class ProductService {
         Product saved = repository.save(product);
 
         if (before.active() != after.active()) {
-            outbox.record(after.active()
+            outbox.recordProductEvent(after.active()
                     ? ProductEventType.VARIANT_ACTIVATED
                     : ProductEventType.VARIANT_DEACTIVATED, saved, List.of(after));
         }
+
         if (productWasActive && !saved.isActive()) {
-            outbox.record(ProductEventType.PRODUCT_DEACTIVATED, saved, saved.getVariants());
+            outbox.recordProductEvent(ProductEventType.PRODUCT_DEACTIVATED, saved, saved.getVariants());
         }
         return mapper.toResponse(saved);
     }
 
     private boolean hasActiveVariant(List<Variant> variants) {
-        return variants.stream().anyMatch(Variant::active);
+        return variants.stream()
+                .anyMatch(Variant::active);
     }
 
     @CacheEvict(cacheNames = CacheConfig.PRODUCT_CARD, key = "#result")
     public String setVariantStock(String sku, boolean inStock) {
+        log.info("Updating stock status for SKU {} to inStock={}", sku, inStock);
         Product product = repository.findByVariantsSkuIn(Set.of(sku)).stream()
                 .findFirst()
                 .orElseThrow(() -> new VariantNotFoundException(sku));
@@ -179,11 +188,12 @@ public class ProductService {
         return product.getId();
     }
 
-    private Product load(String id) {
-        return repository.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
+    private Product findProductOrThrow(String productId) {
+        return repository.findById(productId)
+                .orElseThrow(() -> new ProductNotFoundException(productId));
     }
 
-    private Variant changed(Variant current, UpdateVariantRequest request) {
+    private Variant applyVariantUpdates(Variant current, UpdateVariantRequest request) {
         Variant result = current;
         if (request.price() != null) {
             result = result.withPrice(request.price());
@@ -194,7 +204,7 @@ public class ProductService {
         return result;
     }
 
-    private int indexOfSku(List<Variant> variants, String sku) {
+    private int findVariantIndexBySku(List<Variant> variants, String sku) {
         for (int i = 0; i < variants.size(); i++) {
             if (variants.get(i).sku().equals(sku)) {
                 return i;

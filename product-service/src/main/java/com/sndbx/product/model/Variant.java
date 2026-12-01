@@ -11,7 +11,8 @@ public record Variant(
         int volumeMl,
         @Field(targetType = FieldType.DECIMAL128) BigDecimal price,
         boolean active,
-        boolean inStock) {
+        boolean inStock
+) {
 
     public Variant withPrice(BigDecimal price) {
         return new Variant(sku, volumeMl, price, active, inStock);

@@ -38,21 +38,25 @@ final class CatalogQueries {
                 excluded != Facet.PRICE,
                 excluded != Facet.STOCK && filter.onlyInStock(),
                 includeInactive);
-        // Для менеджера без фильтров по вариантам условие пустое: пропускаем его,
-        // чтобы продукты без вариантов тоже были видны
+
         if (!variants.isEmpty()) {
             match.append("variants", new Document("$elemMatch", variants));
         }
         return match;
     }
 
-    static Document variantQuery(CatalogFilter filter, boolean withVolume, boolean withPrice,
+    static Document variantQuery(CatalogFilter filter,
+                                 boolean withVolume,
+                                 boolean withPrice,
                                  boolean requireInStock) {
         return variantQuery(filter, withVolume, withPrice, requireInStock, false);
     }
 
-    static Document variantQuery(CatalogFilter filter, boolean withVolume, boolean withPrice,
-                                 boolean requireInStock, boolean includeInactive) {
+    static Document variantQuery(CatalogFilter filter,
+                                 boolean withVolume,
+                                 boolean withPrice,
+                                 boolean requireInStock,
+                                 boolean includeInactive) {
         Document query = new Document();
         if (!includeInactive) {
             query.append("active", true);
@@ -73,26 +77,34 @@ final class CatalogQueries {
     }
 
     static Document matchedVariants(CatalogFilter filter, boolean includeInactive) {
-        List<Document> and = new ArrayList<>();
+        List<Document> conditions = new ArrayList<>();
+
         if (!includeInactive) {
-            and.add(new Document("$eq", List.of("$$v.active", true)));
+            conditions.add(new Document("$eq", List.of("$$v.active", true)));
         }
         if (filter.onlyInStock()) {
-            and.add(new Document("$eq", List.of("$$v.inStock", true)));
+            conditions.add(new Document("$eq", List.of("$$v.inStock", true)));
         }
         if (!filter.volume().isEmpty()) {
-            and.add(new Document("$in", List.of("$$v.volumeMl", new ArrayList<>(filter.volume()))));
+            conditions.add(new Document("$in",
+                    List.of("$$v.volumeMl", new ArrayList<>(filter.volume()))));
         }
         if (filter.priceMin() != null) {
-            and.add(new Document("$gte", List.of("$$v.price", new Decimal128(filter.priceMin()))));
+            conditions.add(new Document("$gte",
+                    List.of("$$v.price", new Decimal128(filter.priceMin()))));
         }
         if (filter.priceMax() != null) {
-            and.add(new Document("$lte", List.of("$$v.price", new Decimal128(filter.priceMax()))));
+            conditions.add(new Document("$lte",
+                    List.of("$$v.price", new Decimal128(filter.priceMax()))));
         }
-        Object cond = and.isEmpty() ? Boolean.TRUE : new Document("$and", and);
+
+        Object condition = conditions.isEmpty()
+                ? Boolean.TRUE
+                : new Document("$and", conditions);
+
         return new Document("$filter", new Document("input", "$variants")
                 .append("as", "v")
-                .append("cond", cond));
+                .append("cond", condition));
     }
 
     static Document unwoundVariantMatch(CatalogFilter filter, boolean withVolume, boolean withPrice) {

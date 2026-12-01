@@ -13,5 +13,6 @@ public record CatalogFacetsResponse(
         List<FacetValue<ScentFamily>> scents,
         List<FacetValue<Integer>> volumes,
         PriceRange price,
-        long inStockCount) {
+        long inStockCount
+) {
 }

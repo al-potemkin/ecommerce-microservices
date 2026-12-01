@@ -17,8 +17,12 @@ public interface UserAddressMapper {
 
     @Named("normalize")
     default String normalize(String value) {
-        if (value == null) return null;
+        if (value == null) {
+            return null;
+        }
         String normalized = value.trim().replaceAll("\\s+", " ");
-        return normalized.isEmpty() ? null : normalized;
+        return normalized.isEmpty()
+                ? null
+                : normalized;
     }
 }

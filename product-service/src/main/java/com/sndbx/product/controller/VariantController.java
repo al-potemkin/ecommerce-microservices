@@ -6,7 +6,6 @@ import com.sndbx.product.dto.response.VariantInfoResponse;
 import com.sndbx.product.service.ProductService;
 import com.sndbx.product.service.VariantLookupService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -27,8 +26,7 @@ public class VariantController implements VariantApi {
     }
 
     @Override
-    public ResponseEntity<Void> setStock(String sku, StockStatusRequest request) {
+    public void setStock(String sku, StockStatusRequest request) {
         productService.setVariantStock(sku, request.inStock());
-        return ResponseEntity.noContent().build();
     }
 }

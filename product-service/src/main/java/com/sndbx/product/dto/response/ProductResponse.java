@@ -19,5 +19,6 @@ public record ProductResponse(
         List<VariantResponse> variants,
         boolean active,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt
+) {
 }

@@ -25,28 +25,32 @@ public class VariantValidator {
 
         Set<String> skus = new HashSet<>();
         Set<Integer> volumes = new HashSet<>();
-        for (int i = 0; i < variants.size(); i++) {
-            Variant v = variants.get(i);
-            if (!skus.add(v.sku())) {
-                errors.add(error("variants[" + i + "].sku",
-                        "SKU '" + v.sku() + "' is repeated in the request"));
-            }
-            if (!volumes.add(v.volumeMl())) {
-                errors.add(error("variants[" + i + "].volumeMl",
-                        "Volume " + v.volumeMl() + " ml is repeated in the request"));
-            }
-        }
 
         Set<String> taken = skusUsedByOtherProducts(variants, null);
+
         for (int i = 0; i < variants.size(); i++) {
-            String sku = variants.get(i).sku();
+            Variant variant = variants.get(i);
+            String sku = variant.sku();
+            int volume = variant.volumeMl();
+
+            String prefix = "variants[" + i + "]";
+            if (!skus.add(sku)) {
+                errors.add(error(prefix + ".sku",
+                        "SKU '" + sku + "' is repeated in the request"));
+            }
+
+            if (!volumes.add(volume)) {
+                errors.add(error(prefix + ".volumeMl",
+                        "Volume " + volume + " ml is repeated in the request"));
+            }
+
             if (taken.contains(sku)) {
-                errors.add(error("variants[" + i + "].sku",
+                errors.add(error(prefix + ".sku",
                         "SKU '" + sku + "' is already used by another product"));
             }
         }
 
-        throwIfAny(errors);
+        throwIfErrorsPresent(errors);
     }
 
     public void checkNewVariant(Product product, Variant candidate) {
@@ -68,20 +72,23 @@ public class VariantValidator {
                     "SKU '" + candidate.sku() + "' is already used by another product"));
         }
 
-        throwIfAny(errors);
+        throwIfErrorsPresent(errors);
     }
 
     private Set<String> skusUsedByOtherProducts(List<Variant> variants, String ownerId) {
-        List<String> skus = variants.stream().map(Variant::sku).toList();
+        List<String> skus = variants.stream()
+                .map(Variant::sku)
+                .toList();
+
         return repository.findByVariantsSkuIn(skus).stream()
-                .filter(p -> !p.getId().equals(ownerId))
-                .flatMap(p -> p.getVariants().stream())
+                .filter(product -> !product.getId().equals(ownerId))
+                .flatMap(product -> product.getVariants().stream())
                 .map(Variant::sku)
                 .filter(skus::contains)
                 .collect(Collectors.toSet());
     }
 
-    private void throwIfAny(List<ApiProblem.FieldError> errors) {
+    private void throwIfErrorsPresent(List<ApiProblem.FieldError> errors) {
         if (!errors.isEmpty()) {
             throw new VariantConflictException(errors);
         }

@@ -37,7 +37,7 @@ public class CatalogService {
 
     public CatalogFacetsResponse fetchCatalogFilters(CatalogFilter filter) {
         CatalogFacetRepository.FacetCounts counts = facetRepository.counts(filter);
-        FilterUniverse universe = universeService.get();
+        FilterUniverse universe = universeService.loadAvailableFilters();
 
         return new CatalogFacetsResponse(
                 facetValues(universe.brands(), b -> counts.brands().getOrDefault(b, 0L)),
@@ -51,7 +51,7 @@ public class CatalogService {
 
     private static <T> List<FacetValue<T>> facetValues(List<T> values, Function<T, Long> count) {
         return values.stream()
-                .map(v -> new FacetValue<>(v, count.apply(v)))
+                .map(value -> new FacetValue<>(value, count.apply(value)))
                 .toList();
     }
 
