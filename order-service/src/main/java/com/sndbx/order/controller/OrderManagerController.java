@@ -38,4 +38,9 @@ public class OrderManagerController implements OrderManagerApi {
     public OrderResponse confirmReturn(UUID id) {
         return orderService.confirmReturn(id);
     }
+
+    @Override
+    public OrderResponse rejectReturn(UUID id) {
+        return orderService.rejectReturn(id);
+    }
 }

@@ -20,6 +20,7 @@
           "ORDER_CANCELLED",
           "ORDER_EXPIRED",
           "ORDER_SHIPPED",
+          "ORDER_RETURN_REJECTED",
           "ORDER_RETURN_REQUESTED",
           "ORDER_RETURNED"
         ],

@@ -33,6 +33,7 @@ public class OutboxRecorder {
             case PAID -> OrderOutboxType.ORDER_PAID;
             case SHIPPED -> OrderOutboxType.ORDER_SHIPPED;
             case RETURN_REQUESTED -> OrderOutboxType.ORDER_RETURN_REQUESTED;
+            case RETURN_REJECTED -> OrderOutboxType.ORDER_RETURN_REJECTED;
             case RETURNED -> OrderOutboxType.ORDER_RETURNED;
             case CANCELLED -> OrderOutboxType.ORDER_CANCELLED;
             case EXPIRED -> OrderOutboxType.ORDER_EXPIRED;
