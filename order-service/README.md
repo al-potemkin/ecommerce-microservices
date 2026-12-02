@@ -217,6 +217,7 @@ inventory-service ──◄ Kafka: order-events (ORDER_RETURNED → возвра
 | `ORDER_CANCELLED`        | Заказ отменён (покупателем или из-за неуспешной оплаты) |
 | `ORDER_EXPIRED`          | Заказ истёк                                             |
 | `ORDER_SHIPPED`          | Заказ отправлен                                         |
+| `ORDER_RETURN_REJECTED`  | Возврат отклонен (заказ окончен)                        |
 | `ORDER_RETURN_REQUESTED` | Покупатель запросил возврат                             |
 | `ORDER_RETURNED`         | Возврат подтверждён (inventory возвращает остаток)      |
 

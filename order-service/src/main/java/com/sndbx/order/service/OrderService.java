@@ -68,7 +68,7 @@ public class OrderService {
 
     private static final Set<OrderStatus> PAID_OR_LATER = EnumSet.of(
             OrderStatus.PAID, OrderStatus.SHIPPED,
-            OrderStatus.RETURN_REQUESTED, OrderStatus.RETURNED
+            OrderStatus.RETURN_REQUESTED, OrderStatus.RETURNED, OrderStatus.RETURN_REJECTED
     );
 
 
@@ -147,7 +147,7 @@ public class OrderService {
             case PAID -> order.setPaidAt(now);
             case SHIPPED -> order.setShippedAt(now);
             case RETURN_REQUESTED -> order.setReturnRequestedAt(now);
-            case RETURNED, CANCELLED, EXPIRED -> order.setFinishedAt(now);
+            case RETURN_REJECTED, RETURNED, CANCELLED, EXPIRED -> order.setFinishedAt(now);
             case AWAITING_PAYMENT -> {
             }
         }
@@ -195,10 +195,9 @@ public class OrderService {
 
     public OrderResponse cancelCustomerOrder(UUID userId, UUID orderId) {
         log.info("Cancelling order {} for user: {}", orderId, userId);
-        Order order = findOrderOrThrow(orderId);
-        if (!order.getUserId().equals(userId)) {
-            throw new OrderNotFoundException(orderId);
-        }
+        Order order = orderRepository.findById(orderId)
+                .filter(o -> userId.equals(o.getUserId()))
+                .orElseThrow(() -> new OrderNotFoundException(orderId));
 
         if (order.getStatus() != OrderStatus.CANCELLED) {
             if (order.getStatus() != OrderStatus.AWAITING_PAYMENT) {
@@ -214,10 +213,9 @@ public class OrderService {
     public OrderResponse requestReturn(UUID userId, UUID orderId) {
         log.info("Requesting return for order {} by user: {}", orderId, userId);
         transactionTemplate.executeWithoutResult(s -> {
-            Order order = findOrderOrThrow(orderId);
-            if (!userId.equals(order.getUserId())) {
-                throw new OrderNotFoundException(orderId);
-            }
+            Order order = orderRepository.findById(orderId)
+                    .filter(o -> userId.equals(o.getUserId()))
+                    .orElseThrow(() -> new OrderNotFoundException(orderId));
 
             if (order.getStatus() == OrderStatus.RETURN_REQUESTED) {
                 log.info("Return already requested for order {}, ignoring duplicate request", orderId);
@@ -252,13 +250,21 @@ public class OrderService {
 
     public OrderResponse shipOrder(UUID orderId) {
         log.info("Shipping order {}", orderId);
-        changeStatus(orderId, OrderStatus.SHIPPED);
-        return getOrderForManager(orderId);
+        return processOrderStatus(orderId, OrderStatus.SHIPPED);
     }
 
     public OrderResponse confirmReturn(UUID orderId) {
         log.info("Confirming return for order {}", orderId);
-        changeStatus(orderId, OrderStatus.RETURNED);
+        return processOrderStatus(orderId, OrderStatus.RETURNED);
+    }
+
+    public OrderResponse rejectReturn(UUID orderId) {
+        log.info("Reject return for order {}", orderId);
+        return processOrderStatus(orderId, OrderStatus.RETURN_REJECTED);
+    }
+
+    private OrderResponse processOrderStatus(UUID orderId, OrderStatus status) {
+        changeStatus(orderId, status);
         return getOrderForManager(orderId);
     }
 

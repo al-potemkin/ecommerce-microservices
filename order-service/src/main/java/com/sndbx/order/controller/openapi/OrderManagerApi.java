@@ -76,4 +76,17 @@ public interface OrderManagerApi {
     })
     @PostMapping("/{id}/return/confirm")
     OrderResponse confirmReturn(@Parameter(ref = "#/components/parameters/OrderId") @PathVariable UUID id);
+
+    @Operation(
+            summary = "Reject a return",
+            description = "Reject the return requested by the customer."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Return successfully rejected", content = @Content(schema = @Schema(implementation = OrderResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Insufficient permissions: manager role is required", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Order not found", content = @Content),
+            @ApiResponse(responseCode = "409", description = "Return cannot be rejected in the current order status", content = @Content)
+    })
+    @PostMapping("/{id}/return/reject")
+    OrderResponse rejectReturn(@Parameter(ref = "#/components/parameters/OrderId") @PathVariable UUID id);
 }

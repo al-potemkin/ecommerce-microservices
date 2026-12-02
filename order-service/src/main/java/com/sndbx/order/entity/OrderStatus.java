@@ -8,6 +8,7 @@ public enum OrderStatus {
     PAID,
     SHIPPED,
     RETURN_REQUESTED,
+    RETURN_REJECTED,
     RETURNED,
     CANCELLED,
     EXPIRED;
@@ -17,8 +18,8 @@ public enum OrderStatus {
             case AWAITING_PAYMENT -> EnumSet.of(PAID, CANCELLED, EXPIRED);
             case PAID -> EnumSet.of(SHIPPED, RETURN_REQUESTED);
             case SHIPPED -> EnumSet.of(RETURN_REQUESTED);
-            case RETURN_REQUESTED -> EnumSet.of(RETURNED);
-            case RETURNED, CANCELLED, EXPIRED -> EnumSet.noneOf(OrderStatus.class);
+            case RETURN_REQUESTED -> EnumSet.of(RETURN_REJECTED, RETURNED);
+            case RETURN_REJECTED, RETURNED, CANCELLED, EXPIRED -> EnumSet.noneOf(OrderStatus.class);
         };
     }
 
