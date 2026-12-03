@@ -92,8 +92,36 @@ services:
     depends_on:
       inventory-service:
         condition: service_healthy
+      product-mongo:
+        condition: service_healthy
     entrypoint: ["psql"]
     command: ["-v", "ON_ERROR_STOP=1", "-1", "-f", "/init-data.sql"]
+    networks: [ backend ]
+
+  inventory-db-seed-product-id-fix:
+    build: ./inventory-service/docker/fix-product-ids
+    container_name: inventory-product-id-fix
+    restart: "no"
+    environment:
+      PGHOST: inventory-db
+      PGDATABASE: ${INVENTORY_DB_NAME}
+      PGUSER: ${INVENTORY_DB_USER}
+      PGPASSWORD: ${INVENTORY_DB_PASSWORD}
+      MONGODB_HOST: product-mongo
+      MONGODB_PORT: "27017"
+      MONGODB_DATABASE: ${PRODUCT_DB_NAME}
+      MONGODB_USER: ${PRODUCT_DB_USER}
+      MONGODB_PASSWORD: ${PRODUCT_DB_PASSWORD}
+      MONGODB_AUTH_SOURCE: ${PRODUCT_DB_NAME}
+      WAIT_TIMEOUT: "180"
+      STABLE_ROUNDS: "3"
+      DELETE_ORPHANS: "1"
+      STRICT: "0"
+    depends_on:
+      inventory-db-seed:
+        condition: service_completed_successfully
+      product-mongo:
+        condition: service_started
     networks: [ backend ]
 
   # ----------- catalog (product) -----------

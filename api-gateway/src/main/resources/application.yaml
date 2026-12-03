@@ -1,11 +1,11 @@
 app:
   rate-limit:
     ip:
-      requests: 200
+      requests: 2000
       window-seconds: 10
     user:
       replenish-rate: 10
-      burst-capacity: 20
+      burst-capacity: 200
       requested-tokens: 1
 
 spring:
