@@ -1,0 +1,10 @@
+spring:
+  reactor:
+    context-propagation: auto
+logging:
+  structured:
+    format:
+      console: ecs
+    ecs:
+      service:
+        environment: docker

@@ -50,9 +50,10 @@ services:
   # ----------- auth -----------
   api-gateway:
     <<: *spring-service
+    container_name: api-gateway
     build: ./api-gateway
     environment:
-      SPRING_PROFILES_ACTIVE: prod
+      SPRING_PROFILES_ACTIVE: docker
       PRODUCT_SERVICE_URL: http://product-service:8080
       INVENTORY_SERVICE_URL: http://inventory-service:8080
       ORDER_SERVICE_URL: http://order-service:8080
@@ -61,6 +62,8 @@ services:
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/${KC_REALM:-ecommerce}/protocol/openid-connect/certs
       REDIS_HOST: redis
       REDIS_PASSWORD: ${GATEWAY_REDIS_PASSWORD:?GATEWAY_REDIS_PASSWORD is required}
+    labels:
+      app_logs: "true"
     ports:
       - "8080:8080"
     networks: [ backend, edge ]
@@ -131,6 +134,7 @@ services:
 
   user-service:
     <<: *spring-service
+    container_name: user-service
     build:
       context: .
       dockerfile: user-service/Dockerfile
@@ -145,6 +149,8 @@ services:
       USER_DB_NAME: ${USER_DB_NAME}
       USER_DB_USER: ${USER_DB_USER}
       USER_DB_PASSWORD: ${USER_DB_PASSWORD}
+    labels:
+      app_logs: "true"
 
   # ----------- order-service -----------
   order-db:
@@ -158,6 +164,7 @@ services:
 
   order-service:
     <<: *spring-service
+    container_name: order-service
     build:
       context: .
       dockerfile: order-service/Dockerfile
@@ -180,6 +187,8 @@ services:
       ORDER_SERVICE_SECRET: ${ORDER_SERVICE_SECRET:?ORDER_SERVICE_SECRET is required}
       PRODUCT_SERVICE_URL: http://product-service:8080
       INVENTORY_SERVICE_URL: http://inventory-service:8080
+    labels:
+      app_logs: "true"
 
   # --------- inventory-service ---------
   inventory-db:
@@ -193,6 +202,7 @@ services:
 
   inventory-service:
     <<: *spring-service
+    container_name: inventory-service
     build:
       context: .
       dockerfile: inventory-service/Dockerfile
@@ -211,10 +221,13 @@ services:
       INVENTORY_DB_NAME: ${INVENTORY_DB_NAME}
       INVENTORY_DB_USER: ${INVENTORY_DB_USER}
       INVENTORY_DB_PASSWORD: ${INVENTORY_DB_PASSWORD}
+    labels:
+      app_logs: "true"
 
   # ---------- product-service ----------
   product-service:
     <<: *spring-service
+    container_name: product-service
     build:
       context: .
       dockerfile: product-service/Dockerfile
@@ -238,6 +251,8 @@ services:
       REDIS_HOST: product-redis
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${PRODUCT_REDIS_PASSWORD:?PRODUCT_REDIS_PASSWORD is required}
+    labels:
+      app_logs: "true"
 
   product-mongo:
     image: mongo:7.0
@@ -335,6 +350,68 @@ services:
     networks: [ backend ]
     logging: *logging
 
+  # ----------- ELK -----------
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:${ELASTIC_VERSION}
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "true"
+      xpack.security.http.ssl.enabled: "false"
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+      ES_JAVA_OPTS: -Xms1g -Xmx1g
+    volumes:
+      - elastic-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -sf -u elastic:$${ELASTIC_PASSWORD} http://localhost:9200/_cluster/health || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    networks: [ backend ]
+
+  elastic-setup:
+    image: docker.elastic.co/elasticsearch/elasticsearch:${ELASTIC_VERSION}
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    restart: "no"
+    environment:
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+      KIBANA_PASSWORD: ${KIBANA_PASSWORD}
+    command:
+      - bash
+      - -c
+      - |
+        curl -sf -X POST -u "elastic:$${ELASTIC_PASSWORD}" -H "Content-Type: application/json" http://elasticsearch:9200/_security/user/kibana_system/_password -d "{\"password\":\"$${KIBANA_PASSWORD}\"}"
+    networks: [ backend ]
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:${ELASTIC_VERSION}
+    depends_on:
+      elastic-setup:
+        condition: service_completed_successfully
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      ELASTICSEARCH_USERNAME: kibana_system
+      ELASTICSEARCH_PASSWORD: ${KIBANA_PASSWORD}
+      XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY}
+    networks: [ backend ]
+
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:${ELASTIC_VERSION}
+    user: root
+    command: [ "filebeat", "-e", "--strict.perms=false" ]
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+    volumes:
+      - ./elk/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - filebeat-data:/usr/share/filebeat/data
+    networks: [ backend ]
+
 networks:
   backend:
     internal: true
@@ -347,3 +424,5 @@ volumes:
   inventory-db-data:
   order-db-data:
   user-db-data:
+  elastic-data:
+  filebeat-data:

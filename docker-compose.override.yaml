@@ -169,3 +169,13 @@ services:
       kafka:
         condition: service_healthy
     networks: [ backend, edge ]
+
+  # ----------- ELK -----------
+  elasticsearch:
+    ports:
+      - "127.0.0.1:9200:9200"
+    networks: [ backend, edge ]
+  kibana:
+    ports:
+      - "127.0.0.1:5601:5601"
+    networks: [ backend, edge ]
