@@ -3,16 +3,20 @@ package com.sndbx.common.kafka;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.ByteArraySerializer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.kafka.core.KafkaOperations;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.listener.CommonErrorHandler;
+import org.springframework.kafka.listener.ConsumerAwareRecordRecoverer;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.support.ExponentialBackOffWithMaxRetries;
@@ -23,7 +27,7 @@ import java.util.Map;
 @AutoConfiguration
 @ConditionalOnClass(KafkaTemplate.class)
 public class CommonKafkaAutoConfiguration {
-
+    private static final Logger log = LoggerFactory.getLogger(CommonKafkaAutoConfiguration.class);
     private static final String DLT_SUFFIX = ".DLT";
 
     @Bean
@@ -55,7 +59,24 @@ public class CommonKafkaAutoConfiguration {
         backOff.setMultiplier(multiplier);
         backOff.setMaxInterval(maxIntervalMs);
 
-        DefaultErrorHandler handler = new DefaultErrorHandler(recoverer, backOff);
+        // After the message is published to DLT, write one ERROR with a stable marker (Kibana rule watches it)
+        ConsumerAwareRecordRecoverer loggingRecoverer = (record, consumer, ex) -> {
+            recoverer.accept(record, consumer, ex);
+            Throwable root = NestedExceptionUtils.getMostSpecificCause(ex);
+            log.atError()
+                    .addKeyValue("event.action", "dlt_published")
+                    .addKeyValue("kafka.topic", record.topic())
+                    .addKeyValue("kafka.partition", record.partition())
+                    .addKeyValue("kafka.offset", record.offset())
+                    .addKeyValue("kafka.key", String.valueOf(record.key()))
+                    .setCause(ex)
+                    .log("Message {}-{}@{} sent to {}{}: {}: {}",
+                            record.topic(), record.partition(), record.offset(),
+                            record.topic(), DLT_SUFFIX,
+                            root.getClass().getSimpleName(), root.getMessage());
+        };
+
+        DefaultErrorHandler handler = new DefaultErrorHandler(loggingRecoverer, backOff);
         handler.addNotRetryableExceptions(DataIntegrityViolationException.class);
         notRetryable.orderedStream()
                 .flatMap(p -> p.classes().stream())

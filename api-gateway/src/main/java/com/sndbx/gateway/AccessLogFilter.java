@@ -29,11 +29,12 @@ public class AccessLogFilter implements WebFilter {
             int code = status != null ? status.value() : 0;
             long ms = (System.nanoTime() - start) / 1_000_000;
             String method = exchange.getRequest().getMethod().name();
-            if (code >= 500) {
-                log.warn("{} {} -> {} ({} ms)", method, path, code, ms);
-            } else {
-                log.info("{} {} -> {} ({} ms)", method, path, code, ms);
-            }
+            var event = code >= 500 ? log.atWarn() : log.atInfo();
+            event.addKeyValue("http.request.method", method)
+                    .addKeyValue("url.path", path)
+                    .addKeyValue("http.response.status_code", code)
+                    .addKeyValue("event.duration_ms", ms)
+                    .log("{} {} -> {} ({} ms)", method, path, code, ms);
         });
     }
 }

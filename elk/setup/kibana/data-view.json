@@ -1,0 +1,9 @@
+{
+  "data_view": {
+    "id": "app-logs",
+    "title": "app-logs*",
+    "name": "App logs",
+    "timeFieldName": "@timestamp"
+  },
+  "override": true
+}

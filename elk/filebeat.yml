@@ -1,22 +1,15 @@
-filebeat.autodiscover:
-  providers:
-    - type: docker
-      templates:
-        - condition:
-            equals:
-              docker.container.labels.app_logs: "true"
-          config:
-            - type: container
-              paths:
-                - /var/lib/docker/containers/${data.docker.container.id}/*.log
+filebeat.inputs:
+  - type: filestream
+    id: app-log-files
+    paths:
+      - /var/log/app/*.log
+    parsers:
+      - ndjson:
+          target: ""
+          overwrite_keys: true
+          add_error_key: true
 
 processors:
-  - decode_json_fields:
-      fields: ["message"]
-      target: ""
-      overwrite_keys: true
-      add_error_key: true
-      max_depth: 3
   - rename:
       fields:
         - from: traceId
@@ -25,8 +18,28 @@ processors:
           to: span.id
       ignore_missing: true
       fail_on_error: false
+  # колонка container.name в таблицах Kibana остаётся заполненной
+  - copy_fields:
+      fields:
+        - from: service.name
+          to: container.name
+      ignore_missing: true
+      fail_on_error: false
+  - drop_fields:
+      fields:
+        - agent
+        - host
+        - input
+        - log.file
+        - log.offset
+        - ecs
+      ignore_missing: true
+
+setup.template.enabled: false
+setup.ilm.enabled: false
 
 output.elasticsearch:
   hosts: ["http://elasticsearch:9200"]
-  username: "elastic"
-  password: "${ELASTIC_PASSWORD}"
+  username: "filebeat_writer"
+  password: "${FILEBEAT_PASSWORD}"
+  index: "app-logs"

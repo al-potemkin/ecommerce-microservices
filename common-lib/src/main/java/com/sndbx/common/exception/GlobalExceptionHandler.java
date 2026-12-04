@@ -102,7 +102,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                                              HttpServletRequest request,
                                              @Nullable HttpHeaders headers) {
         ApiProblem problem = problems.create(code, detail, request, errors);
-        logException(problem.getStatus(), ex, request);
+        logException(problem.getStatus(), code, ex, request);
         return ResponseEntity.status(problem.getStatus())
                 .headers(headers)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -113,12 +113,19 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ((ServletWebRequest) request).getRequest();
     }
 
-    private void logException(int status, Exception ex, HttpServletRequest request) {
+    private void logException(int status, ErrorCode code, Exception ex, HttpServletRequest request) {
         String target = request.getMethod() + " " + request.getRequestURI();
         if (status >= 500) {
-            log.error("{} -> {}: {}", target, status, ex.getMessage(), ex);
+            log.atError()
+                    .addKeyValue("error.code", code.name())
+                    .addKeyValue("http.response.status_code", status)
+                    .setCause(ex)
+                    .log("{} -> {}: {}", target, status, ex.getMessage());
         } else {
-            log.warn("{} -> {}: {} ({})", target, status, ex.getClass().getSimpleName(), ex.getMessage());
+            log.atWarn()
+                    .addKeyValue("error.code", code.name())
+                    .addKeyValue("http.response.status_code", status)
+                    .log("{} -> {}: {} ({})", target, status, ex.getClass().getSimpleName(), ex.getMessage());
         }
     }
 }

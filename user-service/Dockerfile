@@ -11,7 +11,8 @@ RUN --mount=type=cache,target=/root/.m2 mvn -B -q -f user-service/pom.xml packag
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
-RUN groupadd --system spring && useradd --system --gid spring spring
+RUN groupadd --system spring && useradd --system --gid spring spring \
+    && mkdir -p /var/log/app && chown spring:spring /var/log/app
 
 COPY --from=build /build/user-service/target/*.jar app.jar
 USER spring

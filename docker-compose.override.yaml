@@ -1,11 +1,16 @@
 # Dev-настройки. Подхватывается автоматически: docker compose up -d
 #
 # Группы запуска (profiles).
-#   api-gateway, keycloak, keycloak-db, redis
+#   api-gateway, keycloak, keycloak-db, gateway-redis
 # Примеры:
 #   docker compose --profile user up -d                                           # ядро + user-service
 #   docker compose --profile order --profile catalog --profile inventory up -d    # цепочка заказа
 #   docker compose --profile "*" up -d                                            # всё сразу
+
+x-logging-env: &logging-env
+  LOGGING_STRUCTURED_FORMAT_FILE: ecs
+  LOGGING_STRUCTURED_ECS_SERVICE_ENVIRONMENT: docker
+  LOGGING_FILE_NAME: /var/log/app/$${spring.application.name}.log
 
 services:
   # ----------- ядро -----------
@@ -26,9 +31,10 @@ services:
 
   api-gateway:
     environment:
-      SPRING_PROFILES_ACTIVE: dev
+      <<: *logging-env
+      SPRING_PROFILES_ACTIVE: docker
 
-  redis:
+  gateway-redis:
     ports:
       - "127.0.0.1:6379:6379"
     networks: [ backend, edge ]
@@ -43,7 +49,8 @@ services:
   user-service:
     profiles: [ user ]
     environment:
-      SPRING_PROFILES_ACTIVE: dev
+      <<: *logging-env
+      SPRING_PROFILES_ACTIVE: docker
     ports:
       - "127.0.0.1:8085:8080"
     networks: [ backend, edge ]
@@ -58,7 +65,8 @@ services:
   order-service:
     profiles: [ order ]
     environment:
-      SPRING_PROFILES_ACTIVE: dev
+      <<: *logging-env
+      SPRING_PROFILES_ACTIVE: docker
     ports:
       - "127.0.0.1:8084:8080"
     networks: [ backend, edge ]
@@ -73,7 +81,8 @@ services:
   inventory-service:
     profiles: [ inventory ]
     environment:
-      SPRING_PROFILES_ACTIVE: dev
+      <<: *logging-env
+      SPRING_PROFILES_ACTIVE: docker
     ports:
       - "127.0.0.1:8083:8080"
     networks: [ backend, edge ]
@@ -128,7 +137,8 @@ services:
   product-service:
     profiles: [ catalog ]
     environment:
-      SPRING_PROFILES_ACTIVE: dev
+      <<: *logging-env
+      SPRING_PROFILES_ACTIVE: docker
     ports:
       - "127.0.0.1:8081:8080"
     networks: [ backend, edge ]
@@ -172,10 +182,81 @@ services:
 
   # ----------- ELK -----------
   elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:${ELASTIC_VERSION}
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "true"
+      xpack.security.http.ssl.enabled: "false"
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+      ES_JAVA_OPTS: -Xms1g -Xmx1g
+    volumes:
+      - elastic-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -sf -u elastic:$${ELASTIC_PASSWORD} http://localhost:9200/_cluster/health || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 20
     ports:
       - "127.0.0.1:9200:9200"
     networks: [ backend, edge ]
+
+  elastic-setup:
+    image: docker.elastic.co/elasticsearch/elasticsearch:${ELASTIC_VERSION}
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    restart: "no"
+    environment:
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+      KIBANA_PASSWORD: ${KIBANA_PASSWORD}
+      FILEBEAT_PASSWORD: ${FILEBEAT_PASSWORD}
+    volumes:
+      - ./elk/setup:/setup:ro
+    command: ["bash", "/setup/setup.sh"]
+    networks: [ backend ]
+
   kibana:
+    image: docker.elastic.co/kibana/kibana:${ELASTIC_VERSION}
+    depends_on:
+      elastic-setup:
+        condition: service_completed_successfully
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      ELASTICSEARCH_USERNAME: kibana_system
+      ELASTICSEARCH_PASSWORD: ${KIBANA_PASSWORD}
+      XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY}
     ports:
       - "127.0.0.1:5601:5601"
     networks: [ backend, edge ]
+
+  kibana-setup:
+    image: docker.elastic.co/elasticsearch/elasticsearch:${ELASTIC_VERSION}
+    depends_on:
+      kibana:
+        condition: service_started
+    restart: "no"
+    environment:
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+    volumes:
+      - ./elk/setup:/setup:ro
+    command: [ "bash", "/setup/kibana-setup.sh" ]
+    networks: [ backend ]
+
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:${ELASTIC_VERSION}
+    user: root
+    command: [ "filebeat", "-e", "--strict.perms=false" ]
+    depends_on:
+      elastic-setup:
+        condition: service_completed_successfully
+    environment:
+      FILEBEAT_PASSWORD: ${FILEBEAT_PASSWORD}
+    volumes:
+      - ./elk/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - app-logs:/var/log/app:ro
+      - filebeat-data:/usr/share/filebeat/data
+    networks: [ backend ]
+
+volumes:
+  elastic-data:
+  filebeat-data:

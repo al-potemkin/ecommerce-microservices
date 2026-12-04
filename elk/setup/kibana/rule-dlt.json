@@ -1,0 +1,57 @@
+{
+  "name": "Message sent to DLT",
+  "rule_type_id": ".es-query",
+  "consumer": "alerts",
+  "tags": ["logs", "kafka"],
+  "schedule": { "interval": "1m" },
+  "params": {
+    "searchType": "esQuery",
+    "index": ["app-logs"],
+    "timeField": "@timestamp",
+    "esQuery": "{\"query\":{\"term\":{\"event.action\":\"dlt_published\"}}}",
+    "size": 0,
+    "timeWindowSize": 5,
+    "timeWindowUnit": "m",
+    "threshold": [1],
+    "thresholdComparator": ">=",
+    "aggType": "count",
+    "groupBy": "top",
+    "termField": "service.name",
+    "termSize": 10
+  },
+  "actions": [
+    {
+      "id": "server-log",
+      "group": "query matched",
+      "frequency": {
+        "summary": false,
+        "notify_when": "onActionGroupChange",
+        "throttle": null
+      },
+      "params": {
+        "level": "error",
+        "message": "ALERT {{rule.name}}: service={{alert.id}} messages in DLT={{context.value}} in last 5m"
+      }
+    },
+    {
+      "id": "alerts-index",
+      "group": "query matched",
+      "frequency": {
+        "summary": false,
+        "notify_when": "onActionGroupChange",
+        "throttle": null
+      },
+      "params": {
+        "documents": [
+          {
+            "@timestamp": "{{context.date}}",
+            "rule": "{{rule.name}}",
+            "service": "{{alert.id}}",
+            "value": "{{context.value}}",
+            "message": "{{context.message}}"
+          }
+        ]
+      }
+    }
+  ]
+}
