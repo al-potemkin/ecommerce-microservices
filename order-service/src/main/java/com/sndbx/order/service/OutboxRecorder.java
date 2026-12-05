@@ -40,7 +40,7 @@ public class OutboxRecorder {
         };
 
         List<OrderEventItem> items = order.getItems().stream()
-                .map(i -> new OrderEventItem(i.getSku(), i.getQuantity(), i.getUnitPrice()))
+                .map(i -> new OrderEventItem(i.getSku(), i.getQuantity(), i.getUnitPrice(), i.getProductName(), i.getVolumeMl()))
                 .toList();
 
         OrderEventPayload event = new OrderEventPayload(
@@ -51,7 +51,9 @@ public class OutboxRecorder {
                 order.getUserId().toString(),
                 order.getStatus(),
                 order.getTotalAmount(),
-                items
+                items,
+                order.getCustomerEmail(),
+                order.getRecipientName()
         );
 
         repository.save(OutboxEvent.builder()

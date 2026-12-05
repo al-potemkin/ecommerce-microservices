@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ru">
+<body>
+<p th:text="|Здравствуйте, ${event.recipientName ?: 'покупатель'}!|"></p>
+<p th:text="${message}"></p>
+<p th:text="|Номер заказа: ${event.orderId}|"></p>
+<table cellpadding="6">
+    <tr>
+        <th align="left">Товар</th>
+        <th>Объём</th>
+        <th>Кол-во</th>
+        <th>Цена</th>
+    </tr>
+    <tr th:each="item : ${event.items}">
+        <td th:text="${item.productName ?: item.sku}"></td>
+        <td th:text="${item.volumeMl != null} ? |${item.volumeMl} мл| : ''"></td>
+        <td th:text="${item.quantity}"></td>
+        <td th:text="|${item.unitPrice} грн|"></td>
+    </tr>
+</table>
+<p th:text="|Итого: ${event.totalAmount} грн|"></p>
+</body>
+</html>

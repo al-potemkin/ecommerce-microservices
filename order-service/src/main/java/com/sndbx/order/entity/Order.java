@@ -51,6 +51,9 @@ public class Order {
     @Column(name = "recipient_phone", nullable = false, length = 32)
     private String recipientPhone;
 
+    @Column(name = "customer_email")
+    private String customerEmail;
+
     @Column(name = "delivery_city", nullable = false, length = 100)
     private String deliveryCity;
 

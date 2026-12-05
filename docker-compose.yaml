@@ -33,6 +33,8 @@ x-spring-service: &spring-service
     app_logs: "true"
   volumes:
     - app-logs:/var/log/app
+  environment:
+    JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=60.0 -XX:InitialRAMPercentage=25.0"
 
 x-postgres: &postgres
   image: postgres:16
@@ -151,6 +153,49 @@ services:
       USER_DB_NAME: ${USER_DB_NAME}
       USER_DB_USER: ${USER_DB_USER}
       USER_DB_PASSWORD: ${USER_DB_PASSWORD}
+
+  # ------- notification-service --------
+  notification-db:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: ${NOTIFICATION_DB_NAME}
+      POSTGRES_USER: ${NOTIFICATION_DB_USER}
+      POSTGRES_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?NOTIFICATION_DB_PASSWORD is required}
+    volumes:
+      - notification-db-data:/var/lib/postgresql/data
+
+  mailpit:
+    image: axllent/mailpit
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  notification-service:
+    <<: *spring-service
+    container_name: notification-service
+    build:
+      context: .
+      dockerfile: order-service/Dockerfile
+    depends_on:
+      notification-db:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      schema-registry:
+        condition: service_healthy
+    environment:
+      <<: [ *kafka-client-env ]
+      NOTIFICATION_DB_HOST: notification-db
+      NOTIFICATION_DB_PORT: 5432
+      NOTIFICATION_DB_NAME: ${NOTIFICATION_DB_NAME}
+      NOTIFICATION_DB_USER: ${NOTIFICATION_DB_USER}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD}
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
 
   # ----------- order-service -----------
   order-db:
@@ -312,6 +357,7 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: "-Xms256M -Xmx384M"
     volumes:
       - kafka-data:/var/lib/kafka/data
     healthcheck:
@@ -332,6 +378,7 @@ services:
       SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
       SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka:9092
       SCHEMA_REGISTRY_SCHEMA_COMPATIBILITY_LEVEL: BACKWARD
+      SCHEMA_REGISTRY_HEAP_OPTS: "-Xms128M -Xmx256M"
     depends_on:
       kafka:
         condition: service_healthy
@@ -357,3 +404,4 @@ volumes:
   order-db-data:
   user-db-data:
   app-logs:
+  notification-db-data:

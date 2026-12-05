@@ -15,6 +15,8 @@ public record OrderEventPayload(
         String userId,
         OrderStatus status,
         BigDecimal totalAmount,
-        List<OrderEventItem> items
+        List<OrderEventItem> items,
+        String customerEmail,
+        String recipientName
 ) {
 }

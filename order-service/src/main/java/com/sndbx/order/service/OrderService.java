@@ -76,7 +76,7 @@ public class OrderService {
      * Намеренно без @Transactional: внутри есть HTTP-вызовы, держать ради них
      * соединение с БД нельзя. Сохранение выполняет сам репозиторий в своей транзакции.
      */
-    public OrderResponse create(UUID userId, String idempotencyKey, CreateOrderRequest request) {
+    public OrderResponse create(UUID userId, String customerEmail, String idempotencyKey, CreateOrderRequest request) {
         UUID orderId = createDeterministicOrderId(userId, idempotencyKey);
         log.info("Creating {} order for user: {}, idempotency key: {}", orderId, userId, idempotencyKey);
 
@@ -92,7 +92,7 @@ public class OrderService {
         ReservationResponse reservation = reserveItems(orderId, requestedQuantities);
         log.info("Reserved inventory for order {}, expires at: {}", orderId, reservation.expiresAt());
 
-        Order order = buildOrder(orderId, userId, request.delivery(), requestedQuantities, variants, reservation.expiresAt());
+        Order order = buildOrder(orderId, userId, customerEmail, request.delivery(), requestedQuantities, variants, reservation.expiresAt());
         try {
             Order saved = transactionTemplate.execute(status -> {
                 Order persisted = orderRepository.save(order);
@@ -349,13 +349,14 @@ public class OrderService {
         return reservation;
     }
 
-    private Order buildOrder(UUID orderId, UUID userId, DeliveryRequest delivery,
+    private Order buildOrder(UUID orderId, UUID userId, String customerEmail, DeliveryRequest delivery,
                              Map<String, Integer> requested,
                              Map<String, VariantInfo> variants,
                              Instant expiresAt) {
         Order order = Order.builder()
                 .id(orderId)
                 .userId(userId)
+                .customerEmail(customerEmail)
                 .status(OrderStatus.AWAITING_PAYMENT)
                 .expiresAt(expiresAt)
                 .build();

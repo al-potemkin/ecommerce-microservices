@@ -24,7 +24,10 @@ public class OrderController implements OrderApi {
 
     @Override
     public ResponseEntity<OrderResponse> create(Jwt jwt, String idempotencyKey, CreateOrderRequest request) {
-        OrderResponse created = orderService.create(UUID.fromString(jwt.getSubject()), idempotencyKey, request);
+        OrderResponse created = orderService.create(
+                UUID.fromString(jwt.getSubject()), jwt.getClaimAsString("email"),
+                idempotencyKey, request
+        );
         return ResponseEntity
                 .created(URI.create("/api/products/" + created.id()))
                 .body(created);

@@ -55,6 +55,20 @@ services:
       - "127.0.0.1:8085:8080"
     networks: [ backend, edge ]
 
+  # ------- notification -------
+  notification-db:
+    ports:
+      - "127.0.0.1:5437:5432"
+
+  mailpit:
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+
+  notification-service:
+    ports:
+      - "127.0.0.1:8086:8086"
+
   # ----------- order -----------
   order-db:
     profiles: [ order ]
