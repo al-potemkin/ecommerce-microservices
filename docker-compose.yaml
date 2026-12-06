@@ -167,17 +167,18 @@ services:
   mailpit:
     image: axllent/mailpit
     healthcheck:
-      test: ["CMD", "/mailpit", "readyz"]
+      test: [ "CMD", "/mailpit", "readyz" ]
       interval: 10s
       timeout: 5s
       retries: 5
+    networks: [ backend ]
 
   notification-service:
     <<: *spring-service
     container_name: notification-service
     build:
       context: .
-      dockerfile: order-service/Dockerfile
+      dockerfile: notification-service/Dockerfile
     depends_on:
       notification-db:
         condition: service_healthy

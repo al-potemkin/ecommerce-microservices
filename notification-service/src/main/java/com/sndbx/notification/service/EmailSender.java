@@ -27,7 +27,9 @@ public class EmailSender {
 
         Context context = new Context();
         context.setVariable("event", event);
+        context.setVariable("title", text.title());
         context.setVariable("message", text.message());
+        context.setVariable("accent", text.accent());
         String html = templateEngine.process("mail/order-status", context);
 
         MimeMessage mail = mailSender.createMimeMessage();
@@ -41,14 +43,18 @@ public class EmailSender {
 
     private MailText textFor(OrderEventType type) {
         return switch (type) {
-            case ORDER_PAID -> new MailText("Заказ оплачен", "Мы получили оплату вашего заказа.");
-            case ORDER_SHIPPED -> new MailText("Заказ отправлен", "Ваш заказ отправлен.");
-            case ORDER_RETURNED -> new MailText("Возврат подтверждён", "Возврат по вашему заказу подтверждён.");
-            case ORDER_RETURN_REJECTED -> new MailText("Возврат отклонён", "Возврат по вашему заказу отклонён.");
+            case ORDER_PAID -> new MailText("Заказ оплачен", "Заказ оплачен",
+                    "Мы получили оплату вашего заказа и уже начали его собирать.", "#2e7d5b");
+            case ORDER_SHIPPED -> new MailText("Заказ отправлен", "Заказ отправлен",
+                    "Ваш заказ передан в доставку.", "#3b5bdb");
+            case ORDER_RETURNED -> new MailText("Возврат подтверждён", "Возврат подтверждён",
+                    "Мы подтвердили возврат по вашему заказу.", "#b8893b");
+            case ORDER_RETURN_REJECTED -> new MailText("Возврат отклонён", "Возврат отклонён",
+                    "К сожалению, мы не можем принять возврат по этому заказу.", "#c0392b");
             default -> throw new IllegalArgumentException("No mail for event type: " + type);
         };
     }
 
-    private record MailText(String subject, String message) {
+    private record MailText(String subject, String title, String message, String accent) {
     }
 }
