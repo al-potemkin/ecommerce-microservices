@@ -14,6 +14,6 @@ public class OrderEventListener {
 
     @KafkaListener(topics = "${app.kafka.topics.order-events}")
     public void onOrderEvent(OrderEvent event) {
-        notificationService.handle(event);
+        notificationService.handleOrderNotificationEvent(event);
     }
 }

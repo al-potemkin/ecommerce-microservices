@@ -8,10 +8,8 @@ import com.sndbx.order.events.OrderEventType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.ByteBuffer;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.Set;
@@ -22,6 +20,9 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class NotificationService {
 
+    private final NotificationRepository repository;
+    private final ObjectMapper objectMapper;
+
     private static final Set<OrderEventType> NOTIFIABLE = EnumSet.of(
             OrderEventType.ORDER_PAID,
             OrderEventType.ORDER_SHIPPED,
@@ -29,9 +30,7 @@ public class NotificationService {
             OrderEventType.ORDER_RETURN_REJECTED
     );
 
-    private final NotificationRepository repository;
-
-    public void handle(OrderEvent event) {
+    public void handleOrderNotificationEvent(OrderEvent event) {
         if (!NOTIFIABLE.contains(event.getType())) {
             return;
         }
@@ -43,27 +42,18 @@ public class NotificationService {
         String email = event.getCustomerEmail();
         boolean hasEmail = email != null && !email.isBlank();
 
-        repository.save(Notification.builder()
-                .eventId(event.getEventId())
-                .orderId(UUID.fromString(event.getOrderId()))
-                .eventType(event.getType().name())
-                .recipient(email)
-                .status(hasEmail ? NotificationStatus.PENDING : NotificationStatus.SKIPPED)
-                .payload(serialize(event))
-                .nextAttemptAt(Instant.now())
-                .createdAt(Instant.now())
-                .build());
+        repository.save(
+                Notification.builder()
+                        .eventId(event.getEventId())
+                        .orderId(UUID.fromString(event.getOrderId()))
+                        .eventType(event.getType().name())
+                        .recipient(email)
+                        .status(hasEmail ? NotificationStatus.PENDING : NotificationStatus.SKIPPED)
+                        .payload(objectMapper.writeValueAsString(event))
+                        .nextAttemptAt(Instant.now())
+                        .createdAt(Instant.now())
+                        .build()
+        );
         log.info("Registered {} notification for order {}", event.getType(), event.getOrderId());
-    }
-
-    private byte[] serialize(OrderEvent event) {
-        try {
-            ByteBuffer buffer = event.toByteBuffer();
-            byte[] bytes = new byte[buffer.remaining()];
-            buffer.get(bytes);
-            return bytes;
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
     }
 }
