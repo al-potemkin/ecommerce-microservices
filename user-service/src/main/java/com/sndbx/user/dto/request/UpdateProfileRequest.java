@@ -15,6 +15,7 @@ public record UpdateProfileRequest(
 
         @Schema(description = "Email address", example = "ivan.petrenko@example.com")
         @Email @Size(max = 255) String email,
+        // optional: null leaves the email untouched, a new value is changed in Keycloak
 
         @Schema(description = "Phone number in E.164 format", example = "+380501234567")
         @Pattern(regexp = "^\\+[1-9]\\d{7,11}$", message = "Phone must be in E.164 format, e.g. +380501234567") String phone,

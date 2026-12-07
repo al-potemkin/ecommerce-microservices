@@ -3,6 +3,7 @@ package com.sndbx.user.service;
 import com.sndbx.common.exception.data.ApiProblem;
 import com.sndbx.user.dto.request.AddressRequest;
 import com.sndbx.user.dto.request.UpdateProfileRequest;
+import com.sndbx.user.dto.response.ProfileResponse;
 import com.sndbx.user.entity.UserAddress;
 import com.sndbx.user.entity.UserProfile;
 import com.sndbx.user.exception.InvalidAddressException;
@@ -26,39 +27,49 @@ public class UserService {
     private final UserProfileRepository repository;
     private final UserProfileMapper userProfileMapper;
     private final UserAddressMapper addressMapper;
+    private final KeycloakAccountService keycloakAccountService;
 
     @Transactional(readOnly = true)
-    public UserProfile getProfile(Jwt jwt) {
-        return findOrBuildProfile(jwt);
+    public ProfileResponse getProfile(Jwt jwt) {
+        UserProfile profile = findOrBuildProfile(jwt);
+        String email = jwt.getClaimAsString("email");
+        return userProfileMapper.toResponse(profile, email);
     }
 
     @Transactional
-    public UserProfile updateProfile(Jwt jwt, UpdateProfileRequest request) {
+    public ProfileResponse updateProfile(Jwt jwt, UpdateProfileRequest request) {
         UserProfile profile = findOrBuildProfile(jwt);
+        String email = resolveEmail(jwt, request.email());
+
         userProfileMapper.update(request, profile);
         if (request.address() != null) {
             applyAddress(profile, request.address(), "address.");
         }
-        return repository.save(profile);
+        return userProfileMapper.toResponse(repository.save(profile), email);
+    }
+
+    private String resolveEmail(Jwt jwt, String requestEmail) {
+        return requestEmail == null || requestEmail.isBlank()
+                ? jwt.getClaimAsString("email")
+                : keycloakAccountService.changeEmail(UUID.fromString(jwt.getSubject()), requestEmail.trim());
     }
 
     @Transactional
-    public UserProfile updateAddress(Jwt jwt, AddressRequest request) {
+    public ProfileResponse updateAddress(Jwt jwt, AddressRequest request) {
         UserProfile profile = findOrBuildProfile(jwt);
+        String email = jwt.getClaimAsString("email");
+
         applyAddress(profile, request, Strings.EMPTY);
-        return repository.save(profile);
+        return userProfileMapper.toResponse(repository.save(profile), email);
     }
 
     private UserProfile findOrBuildProfile(Jwt jwt) {
         UUID id = UUID.fromString(jwt.getSubject());
-        return repository.findById(id).orElseGet(() -> {
-            UserProfile profile = new UserProfile();
-            profile.setId(id);
-            profile.setFirstName(jwt.getClaimAsString("given_name"));
-            profile.setLastName(jwt.getClaimAsString("family_name"));
-            profile.setEmail(jwt.getClaimAsString("email"));
-            return profile;
-        });
+        return repository.findById(id).orElseGet(
+                () -> UserProfile.builder()
+                        .id(id)
+                        .build()
+        );
     }
 
     private void applyAddress(UserProfile profile, AddressRequest request, String fieldPrefix) {

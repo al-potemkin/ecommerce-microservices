@@ -6,7 +6,9 @@ import com.sndbx.user.dto.response.AddressResponse;
 import com.sndbx.user.dto.response.ProfileResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -31,7 +33,12 @@ public interface UserApi {
             summary = "Update my profile",
             description = "Updates the profile of the authenticated user. All fields are optional. Phone must be in E.164 format."
     )
-    @ApiResponse(responseCode = "200", description = "Profile successfully updated")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Profile successfully updated"),
+            @ApiResponse(responseCode = "409", description = "", content = @Content),
+            @ApiResponse(responseCode = "502", description = "", content = @Content),
+            @ApiResponse(responseCode = "503", description = "", content = @Content)
+    })
     @PutMapping
     ProfileResponse updateUserProfile(@Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
                                       @Valid @RequestBody UpdateProfileRequest request);

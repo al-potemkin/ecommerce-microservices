@@ -1,4 +1,17 @@
 {
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\":[{\"name\":\"username\",\"validations\":{\"length\":{\"min\":3,\"max\":255},\"username-prohibited-characters\":{},\"up-username-not-idn-homograph\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]}},{\"name\":\"email\",\"validations\":{\"email\":{},\"length\":{\"max\":255}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]}}]}"
+          ]
+        }
+      }
+    ]
+  },
   "realm": "ecommerce",
   "enabled": true,
   "registrationAllowed": true,
@@ -103,21 +116,11 @@
       "directAccessGrantsEnabled": false
     },
     {
-      "clientId": "analytics-service",
-      "name": "analytics-service",
+      "clientId": "user-service",
+      "name": "user-service",
       "enabled": true,
       "publicClient": false,
-      "secret": "${ANALYTICS_SERVICE_SECRET}",
-      "serviceAccountsEnabled": true,
-      "standardFlowEnabled": false,
-      "directAccessGrantsEnabled": false
-    },
-    {
-      "clientId": "dlt-processor-service",
-      "name": "dlt-processor-service",
-      "enabled": true,
-      "publicClient": false,
-      "secret": "${DLT_PROCESSOR_SERVICE_SECRET}",
+      "secret": "${USER_SERVICE_SECRET}",
       "serviceAccountsEnabled": true,
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false
@@ -128,8 +131,6 @@
       "username": "customer",
       "email": "customer@example.com",
       "emailVerified": true,
-      "firstName": "Customer",
-      "lastName": "User",
       "enabled": true,
       "credentials": [
         {
@@ -143,8 +144,6 @@
       "username": "testuser",
       "email": "testuser@example.com",
       "emailVerified": true,
-      "firstName": "Test",
-      "lastName": "User",
       "enabled": true,
       "credentials": [
         {
@@ -163,8 +162,6 @@
       "username": "inventoryuser",
       "email": "inventoryuser@example.com",
       "emailVerified": true,
-      "firstName": "Inventory",
-      "lastName": "User",
       "enabled": true,
       "credentials": [
         {
@@ -181,8 +178,6 @@
       "username": "productuser",
       "email": "productuser@example.com",
       "emailVerified": true,
-      "firstName": "Product",
-      "lastName": "User",
       "enabled": true,
       "credentials": [
         {
@@ -199,8 +194,6 @@
       "username": "orderuser",
       "email": "orderuser@example.com",
       "emailVerified": true,
-      "firstName": "Order",
-      "lastName": "User",
       "enabled": true,
       "credentials": [
         {
@@ -246,20 +239,12 @@
       ]
     },
     {
-      "username": "service-account-analytics-service",
+        "username": "service-account-user-service",
       "enabled": true,
-      "serviceAccountClientId": "analytics-service",
-      "realmRoles": [
-        "INTERNAL_SERVICE"
-      ]
-    },
-    {
-      "username": "service-account-dlt-processor-service",
-      "enabled": true,
-      "serviceAccountClientId": "dlt-processor-service",
-      "realmRoles": [
-        "INTERNAL_SERVICE"
-      ]
+      "serviceAccountClientId": "user-service",
+      "clientRoles": {
+        "realm-management": [ "manage-users", "view-users" ]
+      }
     }
   ]
 }

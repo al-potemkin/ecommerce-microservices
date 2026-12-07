@@ -153,6 +153,9 @@ services:
       USER_DB_NAME: ${USER_DB_NAME}
       USER_DB_USER: ${USER_DB_USER}
       USER_DB_PASSWORD: ${USER_DB_PASSWORD}
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/${KC_REALM:-ecommerce}/protocol/openid-connect/token
+      KEYCLOAK_ADMIN_URL: ${KC_PUBLIC_URL:?KC_PUBLIC_URL is required}/realms/${KC_REALM:-ecommerce}
+      USER_SERVICE_SECRET: ${USER_SERVICE_SECRET:?USER_SERVICE_SECRET is required}
 
   # ------- notification-service --------
   notification-db:
