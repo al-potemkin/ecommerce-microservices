@@ -24,6 +24,16 @@ spring:
         jwt:
           issuer-uri: ${JWT_ISSUER_URI}
           jwk-set-uri: ${JWT_JWK_SET_URI}
+      client:
+        registration:
+          user-service:
+            provider: keycloak
+            client-id: user-service
+            client-secret: ${USER_SERVICE_SECRET}
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak:
+            token-uri: ${KEYCLOAK_TOKEN_URI}
 
 server:
   shutdown: graceful
@@ -62,3 +72,11 @@ springdoc:
     enabled: false
   swagger-ui:
     enabled: false
+
+# --- Application-specific -----------------------------------------------------
+app:
+  clients:
+    keycloak-admin:
+      base-url: ${KEYCLOAK_ADMIN_URL}
+      connect-timeout: 2s
+      read-timeout: 5s

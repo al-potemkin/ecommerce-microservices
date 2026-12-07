@@ -9,7 +9,7 @@ import org.mapstruct.MappingTarget;
 @Mapper(componentModel = "spring")
 public interface UserProfileMapper {
 
-    ProfileResponse toResponse(UserProfile profile);
+    ProfileResponse toResponse(UserProfile profile, String email);
 
     void update(UpdateProfileRequest request, @MappingTarget UserProfile profile);
 }
