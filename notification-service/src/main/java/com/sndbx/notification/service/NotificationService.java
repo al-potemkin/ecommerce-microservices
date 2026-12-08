@@ -8,8 +8,10 @@ import com.sndbx.order.events.OrderEventType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import tools.jackson.databind.ObjectMapper;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.Set;
@@ -21,7 +23,6 @@ import java.util.UUID;
 public class NotificationService {
 
     private final NotificationRepository repository;
-    private final ObjectMapper objectMapper;
 
     private static final Set<OrderEventType> NOTIFIABLE = EnumSet.of(
             OrderEventType.ORDER_PAID,
@@ -49,11 +50,22 @@ public class NotificationService {
                         .eventType(event.getType().name())
                         .recipient(email)
                         .status(hasEmail ? NotificationStatus.PENDING : NotificationStatus.SKIPPED)
-                        .payload(objectMapper.writeValueAsString(event))
+                        .payload(serialize(event))
                         .nextAttemptAt(Instant.now())
                         .createdAt(Instant.now())
                         .build()
         );
         log.info("Registered {} notification for order {}", event.getType(), event.getOrderId());
+    }
+
+    private byte[] serialize(OrderEvent event) {
+        try {
+            ByteBuffer buffer = event.toByteBuffer();
+            byte[] bytes = new byte[buffer.remaining()];
+            buffer.get(bytes);
+            return bytes;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 }

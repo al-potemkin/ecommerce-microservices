@@ -35,9 +35,9 @@ public interface UserApi {
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Profile successfully updated"),
-            @ApiResponse(responseCode = "409", description = "", content = @Content),
-            @ApiResponse(responseCode = "502", description = "", content = @Content),
-            @ApiResponse(responseCode = "503", description = "", content = @Content)
+            @ApiResponse(responseCode = "409", description = "Email is already used by another account", content = @Content),
+            @ApiResponse(responseCode = "502", description = "Identity provider (Keycloak) returned an unexpected response while changing the email", content = @Content),
+            @ApiResponse(responseCode = "503", description = "Identity provider (Keycloak) or the database is temporarily unavailable", content = @Content)
     })
     @PutMapping
     ProfileResponse updateUserProfile(@Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,

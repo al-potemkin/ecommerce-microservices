@@ -11,8 +11,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Limit;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import tools.jackson.databind.ObjectMapper;
 
+import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.time.Instant;
 
@@ -23,7 +24,6 @@ public class NotificationDispatcher {
 
     private final NotificationRepository repository;
     private final EmailSender emailSender;
-    private final ObjectMapper objectMapper;
 
     @Value("${app.notification.max-attempts}")
     private int maxAttempts;
@@ -42,7 +42,7 @@ public class NotificationDispatcher {
     private void send(Notification notification) {
         notification.setAttempts(notification.getAttempts() + 1);
         try {
-            OrderEvent event = objectMapper.readValue(notification.getPayload(), OrderEvent.class);
+            OrderEvent event = OrderEvent.fromByteBuffer(ByteBuffer.wrap(notification.getPayload()));
 
             emailSender.send(event);
             notification.setStatus(NotificationStatus.SENT);
@@ -52,7 +52,7 @@ public class NotificationDispatcher {
         } catch (MessagingException e) {
             notification.setStatus(NotificationStatus.FAILED);
             saveError(notification, e);
-        } catch (RuntimeException e) {
+        } catch (IOException | RuntimeException e) {
             if (notification.getAttempts() >= maxAttempts) {
                 notification.setStatus(NotificationStatus.FAILED);
             } else {

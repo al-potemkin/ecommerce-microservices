@@ -80,7 +80,7 @@ public class CommonKafkaAutoConfiguration {
         handler.addNotRetryableExceptions(DataIntegrityViolationException.class);
         notRetryable.orderedStream()
                 .flatMap(p -> p.classes().stream())
-                .forEach(c -> handler.addNotRetryableExceptions(c));
+                .forEach(handler::addNotRetryableExceptions);
         return handler;
     }
 }

@@ -73,12 +73,18 @@
             },
             {
               "name": "productName",
-              "type": ["null", "string"],
+              "type": [
+                "null",
+                "string"
+              ],
               "default": null
             },
             {
               "name": "volumeMl",
-              "type": ["null", "int"],
+              "type": [
+                "null",
+                "int"
+              ],
               "default": null
             }
           ]
@@ -87,12 +93,18 @@
     },
     {
       "name": "customerEmail",
-      "type": ["null", "string"],
+      "type": [
+        "null",
+        "string"
+      ],
       "default": null
     },
     {
       "name": "recipientName",
-      "type": ["null", "string"],
+      "type": [
+        "null",
+        "string"
+      ],
       "default": null
     }
   ]

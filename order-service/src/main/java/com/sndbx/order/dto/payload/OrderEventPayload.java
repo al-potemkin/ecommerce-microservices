@@ -2,11 +2,13 @@ package com.sndbx.order.dto.payload;
 
 import com.sndbx.order.entity.OrderStatus;
 import com.sndbx.order.entity.outbox.OrderOutboxType;
+import lombok.Builder;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
+@Builder
 public record OrderEventPayload(
         String eventId,
         OrderOutboxType type,

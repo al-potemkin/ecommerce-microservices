@@ -47,8 +47,8 @@ public class Notification {
     @Column(name = "last_error", length = 1000)
     private String lastError;
 
-    @Column(name = "payload", nullable = false, updatable = false, columnDefinition = "text")
-    private String payload;
+    @Column(name = "payload")
+    private byte[] payload;
 
     @Column(name = "next_attempt_at")
     private Instant nextAttemptAt;

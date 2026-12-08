@@ -1,6 +1,5 @@
 package com.sndbx.inventory.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.sndbx.inventory.config.KafkaTopicConfig;
 import com.sndbx.inventory.dto.payload.InventoryEventPayload;
 import com.sndbx.inventory.dto.payload.ReservationEventPayload;
@@ -73,15 +72,9 @@ public class OutboxRelay {
                 : KafkaTopicConfig.INVENTORY_EVENTS;
     }
 
-    private Object toAvroMessage(OutboxEvent event) throws JsonProcessingException {
-        if (event.getType() == StockEventType.RESERVATION_EXPIRED) {
-            return avroMapper.toAvro(
-                    objectMapper.readValue(event.getPayload(), ReservationEventPayload.class)
-            );
-        }
-
-        return avroMapper.toAvro(
-                objectMapper.readValue(event.getPayload(), InventoryEventPayload.class)
-        );
+    private Object toAvroMessage(OutboxEvent event) {
+        return event.getType() == StockEventType.RESERVATION_EXPIRED
+                ? avroMapper.toAvro(objectMapper.readValue(event.getPayload(), ReservationEventPayload.class))
+                : avroMapper.toAvro(objectMapper.readValue(event.getPayload(), InventoryEventPayload.class));
     }
 }

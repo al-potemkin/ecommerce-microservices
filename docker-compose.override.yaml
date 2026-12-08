@@ -68,7 +68,6 @@ services:
   mailpit:
     ports:
       - "127.0.0.1:8025:8025"
-      - "127.0.0.1:1025:1025"
     networks: [ backend, edge ]
 
   # ----------- order -----------
@@ -103,9 +102,9 @@ services:
       - "127.0.0.1:8083:8080"
     networks: [ backend, edge ]
 
-  inventory-db-seed:
+  inventory-db-setup-init-data:
     image: postgres:16
-    container_name: inventory-db-seed
+    container_name: inventory-db-setup_init-data
     restart: "no"
     volumes:
       - ./inventory-service/docker/postgres/init-data.sql:/init-data.sql:ro
@@ -119,13 +118,13 @@ services:
         condition: service_healthy
       product-mongo:
         condition: service_healthy
-    entrypoint: ["psql"]
-    command: ["-v", "ON_ERROR_STOP=1", "-1", "-f", "/init-data.sql"]
+    entrypoint: [ "psql" ]
+    command: [ "-v", "ON_ERROR_STOP=1", "-1", "-f", "/init-data.sql" ]
     networks: [ backend ]
 
-  inventory-db-seed-product-id-fix:
+  inventory-db-setup-product-id-fix:
     build: ./inventory-service/docker/fix-product-ids
-    container_name: inventory-product-id-fix
+    container_name: inventory-db-setup_product-id-fix
     restart: "no"
     environment:
       PGHOST: inventory-db
@@ -143,7 +142,7 @@ services:
       DELETE_ORPHANS: "1"
       STRICT: "0"
     depends_on:
-      inventory-db-seed:
+      inventory-db-setup-init-data:
         condition: service_completed_successfully
       product-mongo:
         condition: service_started
@@ -184,6 +183,7 @@ services:
   kafka-ui:
     profiles: [ kafka ]
     image: provectuslabs/kafka-ui:v0.7.2
+    container_name: kafka-ui
     ports:
       - "127.0.0.1:8082:8080"
     environment:
@@ -199,6 +199,7 @@ services:
   # ----------- ELK -----------
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:${ELASTIC_VERSION}
+    container_name: elk-elasticsearch
     environment:
       discovery.type: single-node
       xpack.security.enabled: "true"
@@ -218,6 +219,7 @@ services:
 
   elastic-setup:
     image: docker.elastic.co/elasticsearch/elasticsearch:${ELASTIC_VERSION}
+    container_name: elk-setup-elastic
     depends_on:
       elasticsearch:
         condition: service_healthy
@@ -228,11 +230,12 @@ services:
       FILEBEAT_PASSWORD: ${FILEBEAT_PASSWORD}
     volumes:
       - ./elk/setup:/setup:ro
-    command: ["bash", "/setup/setup.sh"]
+    command: [ "bash", "/setup/setup.sh" ]
     networks: [ backend ]
 
   kibana:
     image: docker.elastic.co/kibana/kibana:${ELASTIC_VERSION}
+    container_name: elk-kibana
     depends_on:
       elastic-setup:
         condition: service_completed_successfully
@@ -247,6 +250,7 @@ services:
 
   kibana-setup:
     image: docker.elastic.co/elasticsearch/elasticsearch:${ELASTIC_VERSION}
+    container_name: elk-setup-kibana
     depends_on:
       kibana:
         condition: service_started
@@ -260,6 +264,7 @@ services:
 
   filebeat:
     image: docker.elastic.co/beats/filebeat:${ELASTIC_VERSION}
+    container_name: elk-filebeat
     user: root
     command: [ "filebeat", "-e", "--strict.perms=false" ]
     depends_on:

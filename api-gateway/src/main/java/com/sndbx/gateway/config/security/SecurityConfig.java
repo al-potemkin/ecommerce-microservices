@@ -1,7 +1,7 @@
 package com.sndbx.gateway.config.security;
 
-import com.sndbx.gateway.exception.ErrorCode;
 import com.sndbx.gateway.config.logging.ErrorResponder;
+import com.sndbx.gateway.exception.ErrorCode;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;

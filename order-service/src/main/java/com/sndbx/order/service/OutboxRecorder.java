@@ -40,21 +40,28 @@ public class OutboxRecorder {
         };
 
         List<OrderEventItem> items = order.getItems().stream()
-                .map(i -> new OrderEventItem(i.getSku(), i.getQuantity(), i.getUnitPrice(), i.getProductName(), i.getVolumeMl()))
+                .map(i -> OrderEventItem.builder()
+                        .sku(i.getSku())
+                        .quantity(i.getQuantity())
+                        .unitPrice(i.getUnitPrice())
+                        .productName(i.getProductName())
+                        .volumeMl(i.getVolumeMl())
+                        .build()
+                )
                 .toList();
 
-        OrderEventPayload event = new OrderEventPayload(
-                UUID.randomUUID().toString(),
-                type,
-                Instant.now(),
-                order.getId().toString(),
-                order.getUserId().toString(),
-                order.getStatus(),
-                order.getTotalAmount(),
-                items,
-                order.getCustomerEmail(),
-                order.getRecipientName()
-        );
+        OrderEventPayload event = OrderEventPayload.builder()
+                .eventId(UUID.randomUUID().toString())
+                .type(type)
+                .occurredAt(Instant.now())
+                .orderId(order.getId().toString())
+                .userId(order.getUserId().toString())
+                .status(order.getStatus())
+                .totalAmount(order.getTotalAmount())
+                .items(items)
+                .customerEmail(order.getCustomerEmail())
+                .recipientName(order.getRecipientName())
+                .build();
 
         repository.save(OutboxEvent.builder()
                 .eventId(event.eventId())

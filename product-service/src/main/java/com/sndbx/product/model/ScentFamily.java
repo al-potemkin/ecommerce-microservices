@@ -14,5 +14,7 @@ public enum ScentFamily {
     FRUITY,     // Фруктовые
     FOUGERE,    // Фужерные
     CITRUS,     // Цитрусовые
-    CHYPRE      // Шипровые
+    CHYPRE,     // Шипровые
+    POWDERY,
+    MUSKY
 }

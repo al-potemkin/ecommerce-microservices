@@ -77,6 +77,7 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
+    container_name: keycloak
     restart: unless-stopped
     # В dev realm импортируется автоматически (import + тестовые пользователи — в override).
     command: [ "start-dev", "--import-realm" ]
@@ -108,6 +109,7 @@ services:
 
   keycloak-db:
     <<: *postgres
+    container_name: keycloak-postgres-db
     environment:
       POSTGRES_DB: ${KC_DB_NAME}
       POSTGRES_USER: ${KC_DB_USER}
@@ -118,6 +120,7 @@ services:
   # Redis для rate limiting в gateway.
   gateway-redis:
     image: redis:7
+    container_name: gateway-redis-db
     restart: unless-stopped
     environment:
       REDIS_PASSWORD: ${GATEWAY_REDIS_PASSWORD:?GATEWAY_REDIS_PASSWORD is required}
@@ -129,6 +132,7 @@ services:
   # ----------- user-service -----------
   user-db:
     <<: *postgres
+    container_name: user-postgres-db
     environment:
       POSTGRES_DB: ${USER_DB_NAME}
       POSTGRES_USER: ${USER_DB_USER}
@@ -153,13 +157,14 @@ services:
       USER_DB_NAME: ${USER_DB_NAME}
       USER_DB_USER: ${USER_DB_USER}
       USER_DB_PASSWORD: ${USER_DB_PASSWORD}
-      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/${KC_REALM:-ecommerce}/protocol/openid-connect/token
-      KEYCLOAK_ADMIN_URL: ${KC_PUBLIC_URL:?KC_PUBLIC_URL is required}/realms/${KC_REALM:-ecommerce}
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/ecommerce/protocol/openid-connect/token
+      KEYCLOAK_ADMIN_URL: http://keycloak:8080/admin/realms/ecommerce
       USER_SERVICE_SECRET: ${USER_SERVICE_SECRET:?USER_SERVICE_SECRET is required}
 
   # ------- notification-service --------
   notification-db:
     <<: *postgres
+    container_name: notification-postgres-db
     environment:
       POSTGRES_DB: ${NOTIFICATION_DB_NAME}
       POSTGRES_USER: ${NOTIFICATION_DB_USER}
@@ -169,6 +174,7 @@ services:
 
   mailpit:
     image: axllent/mailpit
+    container_name: notification-mailpit
     healthcheck:
       test: [ "CMD", "/mailpit", "readyz" ]
       interval: 10s
@@ -204,6 +210,7 @@ services:
   # ----------- order-service -----------
   order-db:
     <<: *postgres
+    container_name: order-postgres-db
     environment:
       POSTGRES_DB: ${ORDER_DB_NAME}
       POSTGRES_USER: ${ORDER_DB_USER}
@@ -240,6 +247,7 @@ services:
   # --------- inventory-service ---------
   inventory-db:
     <<: *postgres
+    container_name: inventory-postgres-db
     environment:
       POSTGRES_DB: ${INVENTORY_DB_NAME}
       POSTGRES_USER: ${INVENTORY_DB_USER}
@@ -299,6 +307,7 @@ services:
 
   product-mongo:
     image: mongo:7.0
+    container_name: product-mongo-db
     restart: unless-stopped
     entrypoint:
       - bash
@@ -334,6 +343,7 @@ services:
 
   product-redis:
     image: redis:7
+    container_name: product-redis-db
     restart: unless-stopped
     environment:
       REDIS_PASSWORD: ${PRODUCT_REDIS_PASSWORD:?PRODUCT_REDIS_PASSWORD is required}
@@ -345,6 +355,7 @@ services:
   # ----------- kafka -----------
   kafka:
     image: confluentinc/cp-kafka:8.4.0
+    container_name: kafka
     hostname: kafka
     restart: unless-stopped
     environment:
@@ -375,6 +386,7 @@ services:
 
   schema-registry:
     image: confluentinc/cp-schema-registry:8.4.0
+    container_name: kafka-schema-registry
     hostname: schema-registry
     restart: unless-stopped
     environment:
